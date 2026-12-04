@@ -1,6 +1,6 @@
 [project]
 name = "pyside-widgets"
-version = "0.5.0"
+version = "0.6.0"
 description = "A collection of custom PySide6 widgets along with plugins for Qt Designer."
 readme = "README.md"
 authors = [
@@ -8,7 +8,7 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
-    "pyside6>=6.12.0",
+    "pyside6>=6.12.1",
 ]
 
 [project.optional-dependencies]
@@ -17,8 +17,8 @@ jupyter = [
 ]
 
 [project.scripts]
-pyside-widgets-demo = "pyside_widgets.examples.widget_gallery:main"
-pyside-widgets-designer = "pyside_widgets.examples.designer:run"
+pw-demo = "pyside_widgets.examples.widget_gallery:main"
+pw-designer = "pyside_widgets.examples.designer:run"
 
 [project.entry-points.pyinstaller40]
 # Lets PyInstaller find the hook that bundles the SVG icons when an application using this package is frozen.
@@ -26,12 +26,12 @@ hook-dirs = "pyside_widgets.__pyinstaller:get_hook_dirs"
 
 [dependency-groups]
 dev = [
-    "numpy>=2.5.4",
-    "pyright>=1.1.414",
-    "pytest>=9.1.1",
+    "numpy>=2.5.5",
+    "pytest>=9.2.0",
     "pytest-qt>=4.5.0",
     "qtconsole>=5.7.2",
-    "ruff>=0.17.1",
+    "ruff>=0.17.6",
+    "ty>=1.1.0",
 ]
 
 [build-system]
@@ -50,7 +50,5 @@ extend-exclude = ["src/pyside_widgets/__pyinstaller/hook-*.py"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
-[tool.pyright]
-include = ["src", "tests"]
-exclude = ["src/pyside_widgets/__pyinstaller"]
-pythonVersion = "3.14"
+[tool.ty.project-manager]
+project = "uv"
