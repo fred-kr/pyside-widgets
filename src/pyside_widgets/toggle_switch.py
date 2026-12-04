@@ -316,6 +316,15 @@ class AnimatedToggleSwitch(ToggleSwitch):
         # changeEvent also runs while the base classes are being constructed.
         if event.type() == QEvent.Type.StyleChange and hasattr(self, "pulse_anim"):
             self._update_pulse_range()
+            if not self._animations_enabled() and self.animations_group.state() != QPropertyAnimation.State.Stopped:
+                # The new style does not animate widgets: finish the running transition at once.
+                self.animations_group.stop()
+                self.set_handle_position(1.0 if self.isChecked() else 0.0)
+
+    def _animations_enabled(self) -> bool:
+        option = QStyleOptionButton()
+        option.initFrom(self)
+        return self.style().styleHint(QStyle.StyleHint.SH_Widget_Animation_Duration, option, self) > 0
 
     def _paint_pulse(self, painter: QPainter, center: QPointF) -> None:
         if self.pulse_anim.state() != QPropertyAnimation.State.Running:
@@ -338,9 +347,7 @@ class AnimatedToggleSwitch(ToggleSwitch):
     def _on_toggled(self, checked: bool) -> None:
         self.animations_group.stop()
         end = 1.0 if checked else 0.0
-        option = QStyleOptionButton()
-        option.initFrom(self)
-        if self.style().styleHint(QStyle.StyleHint.SH_Widget_Animation_Duration, option, self) <= 0:
+        if not self._animations_enabled():
             self.set_handle_position(end)
             return
         self.animation.setEndValue(end)

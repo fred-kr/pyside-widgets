@@ -370,6 +370,20 @@ def test_animated_switch_does_not_animate_when_the_style_turns_animations_off(qt
     assert switch.animations_group.state() == switch.animations_group.State.Stopped
 
 
+def test_running_switch_animation_ends_when_the_new_style_turns_animations_off(qtbot):
+    switch = AnimatedToggleSwitch()
+    qtbot.addWidget(switch)
+    switch.show()
+    switch.setChecked(True)
+    assert switch.animations_group.state() == switch.animations_group.State.Running
+    assert switch.get_handle_position() < 1.0
+
+    style = _MetricStyle({}, {QStyle.StyleHint.SH_Widget_Animation_Duration: 0})
+    switch.setStyle(style)
+    assert switch.animations_group.state() == switch.animations_group.State.Stopped
+    assert switch.get_handle_position() == 1.0
+
+
 def test_animated_switch_pulse_stays_inside_the_widget(qtbot, appearance):
     switch = AnimatedToggleSwitch()
     qtbot.addWidget(switch)
@@ -580,6 +594,40 @@ def test_command_bar_icon_size_follows_the_style_until_set(qtbot):
     second = _MetricStyle({Metric.PM_SmallIconSize: 50})
     bar.setStyle(second)
     assert bar.iconSize() == QSize(24, 24)
+
+    bar.setIconSize(QSize())  # back to the style
+    assert bar.iconSize() == QSize(50, 50)
+
+
+def test_command_bar_keeps_an_explicit_icon_size_that_equals_the_style_size(qtbot):
+    bar = CommandBar()
+    qtbot.addWidget(bar)
+    extent = bar.style().pixelMetric(Metric.PM_SmallIconSize, None, bar)
+    bar.setIconSize(QSize(extent, extent))
+    style = _MetricStyle({Metric.PM_SmallIconSize: extent + 20})
+    bar.setStyle(style)
+    assert bar.iconSize() == QSize(extent, extent)
+
+
+def test_command_bar_too_narrow_for_its_spacing_stays_inside_the_area_of_the_style(qtbot):
+    bar = CommandBar()
+    qtbot.addWidget(bar)
+    bar.addAction(QAction("First", bar))
+    separator = bar.widgetForAction(bar.addSeparator())
+    bar.addAction(QAction("Second", bar))
+    style = _MetricStyle(
+        {Metric.PM_ToolBarItemMargin: 3, Metric.PM_ToolBarFrameWidth: 1, Metric.PM_ToolBarItemSpacing: 6}
+    )
+    bar.setStyle(style)
+    margins = _layout(bar).contentsMargins()
+    # Room for the separator and 5 px more: less than the two spacings of 6 px.
+    bar.resize(margins.left() + separator.sizeHint().width() + 5 + margins.right(), 40)
+    bar._relayout()
+
+    widgets = [bar.widgetForAction(action) for action in bar.actions()]
+    assert widgets[0].x() == margins.left()
+    assert widgets[-1].geometry().right() + 1 == bar.width() - margins.right()
+    assert sum(widget.width() for widget in widgets) == separator.sizeHint().width() + 5
 
 
 def test_command_bar_buttons_stay_inside_the_margins_of_the_style(qtbot):

@@ -195,7 +195,8 @@ class SettingCard(QFrame):
             self._apply_style_metrics()
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        # A card groups a setting the way a group box groups controls, so it borrows that frame from the style.
+        # A card groups a setting the way a group box groups controls, so it borrows that frame from the style. The
+        # line widths are the ones QGroupBox itself passes; styles draw their group box frame for these values.
         option = QStyleOptionFrame()
         option.initFrom(self)
         option.lineWidth = 1

@@ -132,8 +132,8 @@ scheme, also while it is shown. No widget needs to be created again.
 
 A color or size that you set yourself wins and no longer follows the application: the color arguments of
 `ToggleSwitch`, `OverlayWidget.set_bg_color()`, `OverlayWidget.set_bar_color()`, `SettingCard.set_icon_size()`,
-`CommandBar.setIconSize()`. Pass `None` to the two overlay setters, or an empty `QSize` to `set_icon_size()`, to
-follow the application again.
+`CommandBar.setIconSize()`. Pass `None` to the two overlay setters, or an empty `QSize` to `set_icon_size()` or
+`setIconSize()`, to follow the application again.
 
 `JupyterConsoleWindow` is the exception. qtconsole colors the console through a style sheet with fixed colors. With
 `style="auto"` (the default) the console uses the dark scheme on a dark palette and the light scheme on a light one.

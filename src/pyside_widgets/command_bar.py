@@ -13,7 +13,7 @@ class CommandBar(QToolBar):
     toolbar's overflow menu still decides from the size hints which actions fit.
 
     Icons have the small icon size of the active style instead of its larger toolbar icon size, and follow a style
-    change until ``setIconSize()`` is called with another size.
+    change until ``setIconSize()`` is called.
     """
 
     def __init__(
@@ -29,21 +29,33 @@ class CommandBar(QToolBar):
 
         self._fill = fill
         self._alignment = alignment
-        self._style_icon_size = QSize()
+        self._explicit_icon_size = False
         self._apply_style_icon_size()
+
+    def setIconSize(self, iconSize: QSize) -> None:
+        """
+        Fix the icon size, whatever the style. An invalid ``QSize()`` goes back to the small icon size of the style.
+
+        ``QToolBar.setIconSize`` is not virtual, so only calls made from Python (which includes ``pyside6-uic``
+        output) are seen here.
+        """
+        self._explicit_icon_size = iconSize.isValid()
+        if self._explicit_icon_size:
+            super().setIconSize(iconSize)
+        else:
+            self._apply_style_icon_size()
 
     def _apply_style_icon_size(self) -> None:
         """Use the style's small icon size, unless the application has set an icon size of its own."""
-        if self._style_icon_size.isValid() and self.iconSize() != self._style_icon_size:
+        if self._explicit_icon_size:
             return
         extent = self.style().pixelMetric(QStyle.PixelMetric.PM_SmallIconSize, None, self)
-        self._style_icon_size = QSize(extent, extent)
-        self.setIconSize(self._style_icon_size)
+        super().setIconSize(QSize(extent, extent))
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
         # changeEvent also runs while the base classes are being constructed.
-        if event.type() == QEvent.Type.StyleChange and hasattr(self, "_style_icon_size"):
+        if event.type() == QEvent.Type.StyleChange and hasattr(self, "_explicit_icon_size"):
             self._apply_style_icon_size()
 
     @Slot(bool)
@@ -122,8 +134,10 @@ class CommandBar(QToolBar):
 
         remaining = area.width() - separator_width - spacing * (len(widgets) - 1)
         if remaining < 0:
-            remaining = area.width()
+            # Too narrow even for separators and spacing: give up the spacing first, then the buttons, so that
+            # nothing is placed outside the area.
             spacing = 0
+            remaining = max(area.width() - separator_width, 0)
         base_width, remainder = divmod(remaining, n_buttons) if n_buttons else (0, 0)
 
         x = area.left()

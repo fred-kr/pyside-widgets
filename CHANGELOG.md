@@ -21,10 +21,10 @@ changed; the table lists how to get the old look back where that is possible.
 | `IndeterminateSpinner` without `set_bar_color()` drew a black arc | Draws the arc in the palette's accent color. |
 | `ColorPickerButton` drew a fixed grey outline around its swatch and kept the swatch of the style it was created in | The outline is derived from the palette. The swatch is renewed on a style or palette change. |
 | `GroupedComboBox` drew separators as a 5 px row with a line in the palette's dark color, and indented child items by 20 px | Separators are drawn and sized by the style, as `QComboBox` does for its own separators. The indentation is the style's small icon size plus the item margins. |
-| `CommandBar` fixed its icon size at 16 px and laid its buttons out from edge to edge | The icon size is the style's small icon size until `setIconSize()` is called. Buttons stay inside the toolbar margins of the style and keep its item spacing. |
+| `CommandBar` fixed its icon size at 16 px and laid its buttons out from edge to edge | The icon size is the style's small icon size until `setIconSize()` is called; `setIconSize(QSize())` follows the style again. Buttons stay inside the toolbar margins of the style and keep its item spacing. |
 | `ResizableMessageBox` had margins of 16/16/16/12 px and kept the icon of the style it was created in | Margins and spacing are the style's layout metrics, as in `QMessageBox`. The icon is renewed on a style change. |
-| `LabeledSlider` put 16 px next to a title on the left or right | The gap is the layout spacing of the style. The value above the handle is drawn by the style, which gives it the style's disabled look. |
-| `JupyterConsoleWindow(style=...)` defaulted to `"linux"` (dark) | Defaults to the new value `"auto"`: dark on a dark palette, light on a light one, switching with the palette. Pass `style="linux"` for the old default. |
+| `LabeledSlider` put 16 px next to a title on the left or right | The extra gap is one layout spacing of the style, in addition to the spacing the layout puts around it. The value above the handle is drawn by the style, which gives it the style's disabled look. |
+| `JupyterConsoleWindow(style=...)` and `JupyterConsoleWidget(style=...)` defaulted to `"linux"` (dark) | Defaults to the new value `"auto"`: dark on a dark palette, light on a light one, switching with the palette. Pass `style="linux"` for the old default. |
 | `pyside-widgets-demo` forced the Fusion style | Starts in the platform's default style and has a toolbar that switches style and color scheme. `-style <name>` selects the first style. |
 
 ### Added
