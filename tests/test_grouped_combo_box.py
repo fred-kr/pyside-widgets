@@ -169,7 +169,8 @@ def test_delegate_sizes_and_paints_every_row_type(filled: GroupedComboBox):
     option.state = QStyle.StateFlag.State_Enabled
     option.rect = QRect(0, 0, 100, 20)
 
-    assert delegate.sizeHint(option, filled.model().index(3, 0)).height() == 5
+    frame_width = QApplication.style().pixelMetric(QStyle.PixelMetric.PM_DefaultFrameWidth)
+    assert delegate.sizeHint(option, filled.model().index(3, 0)).height() == frame_width + 4  # as QComboBox
 
     image = QImage(100, 20, QImage.Format.Format_ARGB32_Premultiplied)
     with QPainter(image) as painter:

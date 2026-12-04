@@ -3,6 +3,37 @@
 This file lists what changed between releases of pyside-widgets, for developers who upgrade an application that uses
 the package. Each release names the breaking changes first, with the replacement for every removed name.
 
+## Unreleased
+
+Every widget now takes its look from the active `QStyle` and the widget palette and follows a style, palette or color
+scheme change at runtime. No name was removed and no signature lost a parameter. The default look of several widgets
+changed; the table lists how to get the old look back where that is possible.
+
+### Changed
+
+| Before | After |
+|---|---|
+| `ToggleSwitch` and `AnimatedToggleSwitch` had fixed default colors (`gray`, `#00B0FF`, `white`) and a fixed size hint of 58 x 45 px | Colors come from the palette (accent, base, disabled group) and the size from the style's check box indicator, for example 42 x 24 px in Fusion. The color arguments default to `None`. Pass colors to fix them: `ToggleSwitch(bar_color="gray", checked_color="#00B0FF", handle_color="white")`. |
+| The switch was one drawing for every style | In Fusion and Windows the track is the style's text-field frame and the handle the style's button panel. In every other style the switch is a pill with a round handle inside the track. |
+| `AnimatedToggleSwitch` pulsed from 10 to 20 px in fixed translucent colors | The pulse grows from the handle to the edge of the widget, in the palette's colors. `pulse_checked_color` and `pulse_unchecked_color` still override them. The switch does not animate when `QStyle.SH_Widget_Animation_Duration` is 0. |
+| `SettingCard` painted a rounded rectangle in fixed colors, with margins of 16/12 px, spacing of 16 px and a 16 px icon | The frame is the style's group box frame. Margins, spacing and icon size are the style's metrics. `set_icon_size()` still fixes the icon size. |
+| `OverlayWidget` covered its parent with `rgba(0, 0, 0, 128)`, white 28 pt text and a `cornflowerblue` spinner | The layer is the palette's window color (63 % opaque), the text the window text color at three times the widget font size, the spinner the accent color. For the old look: `overlay.set_bg_color(QColor(0, 0, 0, 128))` and `overlay.set_bar_color("cornflowerblue")`. |
+| `IndeterminateSpinner` without `set_bar_color()` drew a black arc | Draws the arc in the palette's accent color. |
+| `ColorPickerButton` drew a fixed grey outline around its swatch and kept the swatch of the style it was created in | The outline is derived from the palette. The swatch is renewed on a style or palette change. |
+| `GroupedComboBox` drew separators as a 5 px row with a line in the palette's dark color, and indented child items by 20 px | Separators are drawn and sized by the style, as `QComboBox` does for its own separators. The indentation is the style's small icon size plus the item margins. |
+| `CommandBar` fixed its icon size at 16 px and laid its buttons out from edge to edge | The icon size is the style's small icon size until `setIconSize()` is called; `setIconSize(QSize())` follows the style again. Buttons stay inside the toolbar margins of the style and keep its item spacing. |
+| `ResizableMessageBox` had margins of 16/16/16/12 px and kept the icon of the style it was created in | Margins and spacing are the style's layout metrics, as in `QMessageBox`. The icon is renewed on a style change. |
+| `LabeledSlider` put 16 px next to a title on the left or right | The extra gap is one layout spacing of the style, in addition to the spacing the layout puts around it. The value above the handle is drawn by the style, which gives it the style's disabled look. |
+| `JupyterConsoleWindow(style=...)` and `JupyterConsoleWidget(style=...)` defaulted to `"linux"` (dark) | Defaults to the new value `"auto"`: dark on a dark palette, light on a light one, switching with the palette. Pass `style="linux"` for the old default. |
+| `pyside-widgets-demo` forced the Fusion style | Starts in the platform's default style and has a toolbar that switches style and color scheme. `-style <name>` selects the first style. |
+
+### Added
+
+- `OverlayWidget.set_bg_color(None)`, `OverlayWidget.set_bar_color(None)` and `IndeterminateSpinner.set_bar_color(None)`
+  go back to the palette color. `IndeterminateSpinner.get_bar_color()`.
+- `SettingCard.set_icon_size(QSize())` goes back to the icon size of the style.
+- `tests/test_style_switching.py` switches the application style and palette under every widget.
+
 ## 0.5.0 (2026-11-24)
 
 Verified with PySide6 6.12.0 on Python 3.14.

@@ -83,8 +83,9 @@ def test_spinner_color_methods(spinner: IndeterminateSpinner):
 def test_spinner_invalid_color_is_ignored(spinner: IndeterminateSpinner):
     spinner.set_bg_color("invalid_color")
     assert spinner._bg_color.isValid()
+    spinner.set_bar_color("#00FF00")
     spinner.set_bar_color("invalid_color")
-    assert spinner._bar_color.isValid()
+    assert spinner.get_bar_color() == QColor("#00FF00")
 
 
 def test_overlay_initial_state(overlay, parent_widget):
