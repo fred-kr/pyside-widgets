@@ -3,7 +3,15 @@ from typing import Any, cast
 
 from PySide6.QtCore import QEvent, QModelIndex, QObject, QPersistentModelIndex, QRect, QSize, Qt
 from PySide6.QtGui import QMouseEvent, QPainter, QPalette, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import QComboBox, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOption,
+    QStyleOptionViewItem,
+    QWidget,
+)
 
 ItemDataRole = Qt.ItemDataRole
 
@@ -100,15 +108,36 @@ class GroupedComboBox(QComboBox):
 
 
 class GroupedComboBoxDelegate(QStyledItemDelegate):
-    """Paints separators as lines, headers on a tinted background and child items indented."""
+    """
+    Paints separators, headers on a tinted background and child items indented.
 
-    _CHILD_INDENT = 20
-    _SEPARATOR_HEIGHT = 5
+    Separators are drawn and sized the way ``QComboBox`` does it for its own separators, by the style of the view.
+    The indentation of child items is derived from the style's icon size and item margin.
+    """
+
+    @staticmethod
+    def _style(option: QStyleOptionViewItem) -> QStyle:
+        widget = cast(QWidget | None, option.widget)
+        return widget.style() if widget is not None else QApplication.style()
+
+    def _child_indent(self, option: QStyleOptionViewItem) -> int:
+        """Where the text of an item with a decoration icon starts: children line up as if headers had an icon."""
+        style = self._style(option)
+        widget = cast(QWidget | None, option.widget)
+        icon_extent = style.pixelMetric(QStyle.PixelMetric.PM_SmallIconSize, option, widget)
+        text_margin = style.pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin, option, widget) + 1
+        return icon_extent + 2 * text_margin
 
     def sizeHint(self, option: QStyleOptionViewItem, index: ModelIndex) -> QSize:
-        if index.data(ItemTypeRole) == ItemType.SEPARATOR:
-            return QSize(0, self._SEPARATOR_HEIGHT)
-        return super().sizeHint(option, index)
+        item_type = index.data(ItemTypeRole)
+        if item_type == ItemType.SEPARATOR:
+            widget = cast(QWidget | None, option.widget)
+            extent = self._style(option).pixelMetric(QStyle.PixelMetric.PM_DefaultFrameWidth, None, widget) + 4
+            return QSize(extent, extent)
+        hint = super().sizeHint(option, index)
+        if item_type == ItemType.CHILD:
+            hint.setWidth(hint.width() + self._child_indent(option))
+        return hint
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: ModelIndex) -> None:
         item_type = index.data(ItemTypeRole)
@@ -117,11 +146,12 @@ class GroupedComboBoxDelegate(QStyledItemDelegate):
         palette = cast(QPalette, option.palette)
 
         if item_type == ItemType.SEPARATOR:
-            y = rect.center().y()
-            painter.save()
-            painter.setPen(palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Dark))
-            painter.drawLine(rect.left(), y, rect.right(), y)
-            painter.restore()
+            separator = QStyleOption()
+            separator.rect = rect
+            separator.palette = palette
+            self._style(option).drawPrimitive(
+                QStyle.PrimitiveElement.PE_IndicatorToolBarSeparator, separator, painter, cast(QWidget, option.widget)
+            )
             return
 
         # Work on a copy: the view reuses the option it passes in for the next row.
@@ -131,5 +161,9 @@ class GroupedComboBoxDelegate(QStyledItemDelegate):
             state = cast(QStyle.StateFlag, own.state) | QStyle.StateFlag.State_Enabled
             own.state = state & ~(QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_MouseOver)
         elif item_type == ItemType.CHILD:
-            own.rect = rect.adjusted(self._CHILD_INDENT, 0, 0, 0)
+            indent = self._child_indent(option)
+            if option.direction == Qt.LayoutDirection.RightToLeft:
+                own.rect = rect.adjusted(0, 0, -indent, 0)
+            else:
+                own.rect = rect.adjusted(indent, 0, 0, 0)
         super().paint(painter, own, index)

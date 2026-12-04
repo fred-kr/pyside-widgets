@@ -1,8 +1,10 @@
 from typing import TYPE_CHECKING, Any, Literal
 
-from PySide6.QtCore import QSignalBlocker, Slot
+from PySide6.QtCore import QEvent, QSignalBlocker, Slot
 from PySide6.QtGui import QAction, QCloseEvent, QIcon
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+
+from pyside_widgets._icons import is_dark_palette
 
 try:
     from qtconsole import inprocess
@@ -14,19 +16,28 @@ except ImportError as exc:
 if TYPE_CHECKING:
     import jupyter_client
 
-type ConsoleStyle = Literal["lightbg", "linux", "nocolor"]
+type ConsoleStyle = Literal["auto", "lightbg", "linux", "nocolor"]
+"""
+Color scheme of the console. ``"auto"`` selects ``"linux"`` (dark) or ``"lightbg"`` from the application palette and
+switches when the palette changes. The other values are the fixed schemes of qtconsole.
+"""
 
 
 class JupyterConsoleWidget(inprocess.QtInProcessRichJupyterWidget, QWidget):
     """
     Rich Jupyter console backed by an in-process kernel that shuts down with the application.
 
+    qtconsole colors the console through a style sheet of its own with fixed colors, so the console cannot take its
+    colors from the palette. With ``style="auto"`` it at least follows the light or dark theme of the application.
+
     ``QWidget`` is listed again as a base only so type checkers see it: qtconsole ships no type information.
     """
 
-    def __init__(self, parent: QWidget | None = None, *, style: ConsoleStyle = "linux") -> None:
+    def __init__(self, parent: QWidget | None = None, *, style: ConsoleStyle = "auto") -> None:
         super().__init__(parent)
-        self.set_default_style(style)
+        self._console_style: ConsoleStyle = style
+        self._applied_scheme = ""
+        self._apply_console_style()
 
         self.kernel_manager: inprocess.QtInProcessKernelManager = inprocess.QtInProcessKernelManager()
         self.kernel_manager.start_kernel()
@@ -37,6 +48,22 @@ class JupyterConsoleWidget(inprocess.QtInProcessRichJupyterWidget, QWidget):
         app_inst = QApplication.instance()
         if app_inst is not None:
             app_inst.aboutToQuit.connect(self.shutdown_kernel)
+
+    def _apply_console_style(self) -> None:
+        scheme = self._console_style
+        if scheme == "auto":
+            scheme = "linux" if is_dark_palette() else "lightbg"
+        # Setting the scheme replaces the widget's style sheet, which changes its palette again: only act on a change.
+        if scheme != self._applied_scheme:
+            self._applied_scheme = scheme
+            self.set_default_style(scheme)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        palette_changed = event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange)
+        # changeEvent also runs while the base classes are being constructed.
+        if palette_changed and hasattr(self, "_applied_scheme"):
+            self._apply_console_style()
 
     @Slot()
     def shutdown_kernel(self) -> None:
@@ -52,13 +79,13 @@ class JupyterConsoleWindow(QWidget):
         parent: QWidget | None = None,
         *,
         namespace: dict[str, Any] | None = None,
-        style: ConsoleStyle = "linux",
+        style: ConsoleStyle = "auto",
     ) -> None:
         """
         Args:
             parent: Parent widget.
             namespace: Variables made available in the console.
-            style: Color scheme of the console.
+            style: Color scheme of the console. ``"auto"`` follows the light or dark theme of the application.
         """
         super().__init__(parent)
 

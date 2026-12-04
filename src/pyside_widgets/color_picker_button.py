@@ -1,4 +1,4 @@
-from PySide6.QtCore import Property, Qt, Signal, Slot
+from PySide6.QtCore import Property, QEvent, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QColorDialog,
@@ -10,17 +10,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pyside_widgets._style import blend
 from pyside_widgets._utils import ColorLike, get_text_color
-
-_SWATCH_BORDER = QColor(128, 128, 128)
-"""Mid grey, visible around a swatch on light and on dark buttons."""
 
 
 class ColorPickerButton(QPushButton):
     """
     A button that shows a color and opens a color dialog when clicked.
 
-    The color is shown either as an icon next to the text or as the background of the whole button.
+    The color is shown either as an icon next to the text or as the background of the whole button. The button frame
+    is drawn by the active style in both modes. The icon has the style's button icon size and an outline taken from
+    the palette; both are renewed when the style or the palette changes.
     """
 
     sig_color_changed = Signal(QColor)
@@ -107,10 +107,25 @@ class ColorPickerButton(QPushButton):
         pixmap = QPixmap(size * ratio)
         pixmap.setDevicePixelRatio(ratio)
         pixmap.fill(self._color)
+        palette = self.palette()
+        # Halfway between the button and its text: visible around any swatch color, on light and on dark buttons.
+        outline = blend(
+            palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Button),
+            palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.ButtonText),
+            0.5,
+        )
         with QPainter(pixmap) as painter:
-            painter.setPen(_SWATCH_BORDER)
+            painter.setPen(outline)
             painter.drawRect(0, 0, size.width() - 1, size.height() - 1)
         return QIcon(pixmap)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        # The swatch is a pixmap: its size comes from the style, its outline from the palette. changeEvent also runs
+        # while the base classes are being constructed, before the color exists.
+        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.PaletteChange) and hasattr(self, "_show_text"):
+            if self._show_icon:
+                self.setIcon(self._swatch_icon())
 
     def paintEvent(self, event: QPaintEvent) -> None:
         if self._show_icon:
