@@ -27,6 +27,14 @@ changed; the table lists how to get the old look back where that is possible.
 | `JupyterConsoleWindow(style=...)` and `JupyterConsoleWidget(style=...)` defaulted to `"linux"` (dark) | Defaults to the new value `"auto"`: dark on a dark palette, light on a light one, switching with the palette. Pass `style="linux"` for the old default. |
 | `pyside-widgets-demo` forced the Fusion style | Starts in the platform's default style and has a toolbar that switches style and color scheme. `-style <name>` selects the first style. |
 | Commands `pyside-widgets-demo` and `pyside-widgets-designer` | `pw-demo` and `pw-designer`. Run `uv sync` once after upgrading so the new commands are installed. |
+| `DESIGNER_WIDGETS`, `DesignerWidget` and `MODULE` in `pyside_widgets.plugins.register_widgets` | Moved to `pyside_widgets.plugins.designer_widgets`. `register_widgets.py` only imports that module and calls `register_designer_widgets()`. |
+
+### Fixed
+
+- **Qt Designer lists the custom widgets again.** Since 0.5.0 the widget box showed none of them. Designer executes
+  `register_widgets.py` with separate global and local namespaces, and the `DesignerWidget` class defined in that
+  script failed with `NameError: name '_NO_PROPERTIES' is not defined`. Designer does not report the error. The table
+  now lives in an importable module.
 
 ### Added
 

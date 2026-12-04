@@ -165,8 +165,14 @@ package root. `DecimalSpinBox` exposes `decimalPlaces`, `minimumValue`, `maximum
 properties; the Python accessors keep the Qt names (`decimals()`, `minimum()`, ...).
 
 To list a new widget, add one row to `DESIGNER_WIDGETS` in
-[register_widgets.py](src/pyside_widgets/plugins/register_widgets.py). `tests/test_designer_plugins.py` then checks
+[designer_widgets.py](src/pyside_widgets/plugins/designer_widgets.py). `tests/test_designer_plugins.py` then checks
 that the widget meets the constructor and setter rules above and that `pyside6-uic` output for it runs.
+
+Do not define classes or functions in
+[register_widgets.py](src/pyside_widgets/plugins/register_widgets.py), the script Designer executes. Designer runs it
+with separate global and local namespaces, as `exec(source, globals_dict, locals_dict)` does. A class body or function
+defined there cannot see the script's own names and fails with `NameError`. Designer does not report the error; the
+widget box only lacks the custom widgets. Put such code in a module and import it from the script.
 
 ## Known limitations
 

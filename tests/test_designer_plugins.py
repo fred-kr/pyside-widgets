@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PySide6.QtDesigner import QPyDesignerCustomWidgetCollection
 from PySide6.QtWidgets import QWidget
 
 import pyside_widgets
-from pyside_widgets import IndeterminateSpinner, OverlayWidget, ValueSlider
+from pyside_widgets import IndeterminateSpinner, OverlayWidget, ValueSlider, plugins
 from pyside_widgets.examples import designer
-from pyside_widgets.plugins import register_widgets
-from pyside_widgets.plugins.register_widgets import DESIGNER_WIDGETS, MODULE, DesignerWidget
+from pyside_widgets.plugins.designer_widgets import DESIGNER_WIDGETS, MODULE, DesignerWidget
 
 _IDS = [entry.widget.__name__ for entry in DESIGNER_WIDGETS]
 
@@ -149,7 +149,13 @@ def test_launcher_makes_the_package_importable_for_designer(monkeypatch):
     assert os.path.isfile(os.path.join(paths[1], "pyside_widgets", "__init__.py"))
 
 
-def test_plugin_script_runs_without_dunder_file():
-    """Designer executes the text of register_widgets.py; ``__file__`` is not defined there."""
-    source = Path(register_widgets.__file__).read_text(encoding="utf-8")
-    assert "__file__" not in source
+def test_plugin_script_registers_every_widget_the_way_designer_executes_it():
+    """
+    Designer executes the text of register_widgets.py with separate global and local namespaces and without
+    ``__file__``. A class body or function defined in the script cannot see the script's own names there, so the
+    script fails with ``NameError`` and Designer shows no custom widgets.
+    """
+    script = Path(plugins.__file__).parent / "register_widgets.py"
+    exec(compile(script.read_text(encoding="utf-8"), "pyscript", "exec"), {"__name__": "__main__"}, {})
+    registered = {widget.name() for widget in QPyDesignerCustomWidgetCollection.instance().customWidgets()}
+    assert registered >= set(_IDS)
