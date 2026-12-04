@@ -1,8 +1,8 @@
 """
-Tabbed demo of every widget in the package. Run with ``uv run pyside-widgets-demo``.
+Tabbed demo of every widget in the package. Run with ``uv run pw-demo``.
 
 The toolbar switches the application style and the color scheme at runtime, to check that every widget follows.
-Start with another style through Qt's own option: ``pyside-widgets-demo -style windowsvista``.
+Start with another style through Qt's own option: ``pw-demo -style windowsvista``.
 """
 
 import enum

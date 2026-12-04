@@ -1,4 +1,4 @@
-"""Launch Qt Designer with the pyside-widgets plugins registered. Run with ``uv run pyside-widgets-designer``."""
+"""Launch Qt Designer with the pyside-widgets plugins registered. Run with ``uv run pw-designer``."""
 
 import os
 import shutil

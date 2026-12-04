@@ -138,8 +138,8 @@ A color or size that you set yourself wins and no longer follows the application
 `JupyterConsoleWindow` is the exception. qtconsole colors the console through a style sheet with fixed colors. With
 `style="auto"` (the default) the console uses the dark scheme on a dark palette and the light scheme on a light one.
 
-To check a style, start the gallery with `uv run pyside-widgets-demo` and switch style and color scheme in its
-toolbar. `uv run pyside-widgets-demo -style windowsvista` starts in a given style. The `SettingCard`,
+To check a style, start the gallery with `uv run pw-demo` and switch style and color scheme in its
+toolbar. `uv run pw-demo -style windowsvista` starts in a given style. The `SettingCard`,
 `ColorPickerButton` and toggle tabs show native widgets below the custom ones for comparison.
 
 ## Qt Designer
@@ -147,7 +147,7 @@ toolbar. `uv run pyside-widgets-demo -style windowsvista` starts in a given styl
 Start Designer with the plugins registered:
 
 ```sh
-uv run pyside-widgets-designer
+uv run pw-designer
 ```
 
 The launcher appends the plugin directory to `PYSIDE_DESIGNER_PLUGINS` and the package location to `PYTHONPATH`. The
@@ -186,7 +186,7 @@ uv sync --group dev --extra jupyter
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run pyright
-uv run pyside-widgets-demo        # widget gallery with a style and color scheme switcher
+uv run pw-demo        # widget gallery with a style and color scheme switcher
 ```
 
 Tests use `pytest-qt` and run offscreen (`QT_QPA_PLATFORM=offscreen` is set in `tests/conftest.py`).

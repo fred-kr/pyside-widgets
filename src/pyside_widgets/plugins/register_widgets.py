@@ -10,7 +10,7 @@ What Designer and ``pyside6-uic`` require of a listed class:
   designable Qt property needs a method of that name.
 
 Designer executes the text of this file inside its own interpreter. The file path is not available there (do not use
-the module's file attribute), and ``pyside_widgets`` must be importable: the ``pyside-widgets-designer`` launcher sets
+the module's file attribute), and ``pyside_widgets`` must be importable: the ``pw-designer`` launcher sets
 ``PYTHONPATH`` for that, because the interpreter ignores the ``.pth`` file of an editable install.
 """
 

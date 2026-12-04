@@ -26,6 +26,7 @@ changed; the table lists how to get the old look back where that is possible.
 | `LabeledSlider` put 16 px next to a title on the left or right | The extra gap is one layout spacing of the style, in addition to the spacing the layout puts around it. The value above the handle is drawn by the style, which gives it the style's disabled look. |
 | `JupyterConsoleWindow(style=...)` and `JupyterConsoleWidget(style=...)` defaulted to `"linux"` (dark) | Defaults to the new value `"auto"`: dark on a dark palette, light on a light one, switching with the palette. Pass `style="linux"` for the old default. |
 | `pyside-widgets-demo` forced the Fusion style | Starts in the platform's default style and has a toolbar that switches style and color scheme. `-style <name>` selects the first style. |
+| Commands `pyside-widgets-demo` and `pyside-widgets-designer` | `pw-demo` and `pw-designer`. Run `uv sync` once after upgrading so the new commands are installed. |
 
 ### Added
 
