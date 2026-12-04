@@ -12,17 +12,23 @@ from PySide6.QtCore import (
     Qt,
     Slot,
 )
-from PySide6.QtGui import QColor, QFont, QHideEvent, QPainter, QPaintEvent, QPen, QShowEvent
+from PySide6.QtGui import QColor, QFont, QHideEvent, QPainter, QPaintEvent, QPalette, QPen, QShowEvent
 from PySide6.QtWidgets import QWidget
 
-from pyside_widgets._utils import ColorLike
+from pyside_widgets._utils import ColorLike, get_text_color, scaled_font
+
+_TEXT_FONT_SCALE = 3.0
+"""Size of the overlay message relative to the widget font."""
+_SCRIM_ALPHA = 200
+"""Opacity (of 255) of the window color the overlay lays over its parent by default."""
 
 
 class IndeterminateSpinner(QWidget):
     """
     Indeterminate ring spinner, based on `qfluentwidgets.IndeterminateProgressRing`.
 
-    The animation runs only while the spinner is visible, so a hidden spinner costs no timer wake-ups.
+    The arc is drawn in the palette's accent color and follows a palette change, unless ``set_bar_color`` set a
+    color. The animation runs only while the spinner is visible, so a hidden spinner costs no timer wake-ups.
     """
 
     def __init__(self, parent: QWidget | None = None, *, start: bool = True) -> None:
@@ -34,7 +40,7 @@ class IndeterminateSpinner(QWidget):
         super().__init__(parent)
 
         self._bg_color = QColor(0, 0, 0, 0)
-        self._bar_color = QColor()
+        self._bar_color = QColor()  # invalid: take it from the palette
         self._stroke_width = 6
         self._start_angle = 0
         self._span_angle = 0
@@ -99,13 +105,20 @@ class IndeterminateSpinner(QWidget):
         self._bg_color = bg_color
         self.update()
 
-    def set_bar_color(self, color: ColorLike) -> None:
-        """Set the color of the moving arc. Invalid colors are ignored."""
-        bar_color = QColor(color)
-        if not bar_color.isValid():
+    def set_bar_color(self, color: ColorLike | None) -> None:
+        """Set the color of the moving arc. None goes back to the palette's accent color. Invalid colors are ignored."""
+        bar_color = QColor() if color is None else QColor(color)
+        if color is not None and not bar_color.isValid():
             return
         self._bar_color = bar_color
         self.update()
+
+    def get_bar_color(self) -> QColor:
+        """Color of the moving arc: the one that was set, else the palette's accent color."""
+        if self._bar_color.isValid():
+            return QColor(self._bar_color)
+        # Always the active group: a spinner shows activity, also on an overlay that is disabled with its parent.
+        return self.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Accent)
 
     def paintEvent(self, event: QPaintEvent) -> None:
         stroke = self._stroke_width
@@ -118,7 +131,7 @@ class IndeterminateSpinner(QWidget):
             painter.setPen(pen)
             painter.drawArc(ring, 0, 360 * 16)
 
-            pen.setColor(self._bar_color)
+            pen.setColor(self.get_bar_color())
             painter.setPen(pen)
             start_angle = -self._start_angle + 180
             painter.drawArc(ring, (start_angle % 360) * 16, -self._span_angle * 16)
@@ -158,6 +171,10 @@ class OverlayWidget(QWidget):
 
     ``show()``, ``setVisible(True)`` and ``show_overlay()`` are equivalent. Hiding the overlay gives the parent back
     the enabled state it had when the overlay was shown. The overlay follows the parent's size while visible.
+
+    Colors and font come from the palette and font of the overlay: a translucent layer of the window color, the
+    message in the window text color at a multiple of the widget font size, the spinner in the accent color. They
+    follow a palette, style or font change. ``set_bg_color`` and ``set_bar_color`` replace the palette colors.
     """
 
     _TEXT_SPACING = 12
@@ -168,15 +185,9 @@ class OverlayWidget(QWidget):
         self._target_was_enabled = True
         self._covering = False
         self._text = ""
-        self._bg_color = QColor(0, 0, 0, 128)
-        self._bar_color = QColor("cornflowerblue")
-
-        self._text_font = QFont(self.font())
-        self._text_font.setPointSize(28)
-        self._text_font.setWeight(QFont.Weight.DemiBold)
+        self._bg_color = QColor()  # invalid: take it from the palette
 
         self._spinner = IndeterminateSpinner(self)
-        self._spinner.set_bar_color(self._bar_color)
 
         self.hide()
         self._target.installEventFilter(self)
@@ -207,23 +218,44 @@ class OverlayWidget(QWidget):
 
     def paintEvent(self, event: QPaintEvent) -> None:
         with QPainter(self) as painter:
-            painter.fillRect(self.rect(), self._bg_color)
+            painter.fillRect(self.rect(), self.get_bg_color())
             if not self._text:
                 return
             # Drawn here instead of in a QLabel: the overlay is disabled together with its parent, and a disabled
             # label is rendered greyed or etched depending on the style.
-            painter.setFont(self._text_font)
-            painter.setPen(Qt.GlobalColor.white)
+            painter.setFont(self._text_font())
+            painter.setPen(self._text_color())
             above_spinner = QRect(0, 0, self.width(), max(0, self._spinner.y() - self._TEXT_SPACING))
             flags = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom | Qt.TextFlag.TextWordWrap
             painter.drawText(above_spinner, flags, self._text)
 
-    def get_bg_color(self) -> QColor:
-        return self._bg_color
+    def _text_font(self) -> QFont:
+        font = scaled_font(self.font(), _TEXT_FONT_SCALE)
+        font.setWeight(QFont.Weight.DemiBold)
+        return font
 
-    def set_bg_color(self, color: ColorLike) -> None:
-        """Set the (usually translucent) color drawn over the parent widget."""
-        self._bg_color = QColor(color)
+    def _text_color(self) -> QColor:
+        # The overlay is disabled together with its parent, so the active group is named explicitly.
+        if not self._bg_color.isValid():
+            return self.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.WindowText)
+        return get_text_color(self._bg_color)
+
+    def get_bg_color(self) -> QColor:
+        """Color drawn over the parent: the one that was set, else the palette's window color, translucent."""
+        if self._bg_color.isValid():
+            return QColor(self._bg_color)
+        color = self.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Window)
+        color.setAlpha(_SCRIM_ALPHA)
+        return color
+
+    def set_bg_color(self, color: ColorLike | None) -> None:
+        """
+        Set the (usually translucent) color drawn over the parent widget.
+
+        None or an invalid color goes back to the palette's window color. The message is drawn in black or white,
+        whichever contrasts with a color set here.
+        """
+        self._bg_color = QColor() if color is None else QColor(color)
         self.update()
 
     def get_text(self) -> str:
@@ -236,12 +268,12 @@ class OverlayWidget(QWidget):
         self.update()
 
     def get_bar_color(self) -> QColor:
-        return self._bar_color
+        """Color of the spinner: the one that was set, else the palette's accent color."""
+        return self._spinner.get_bar_color()
 
-    def set_bar_color(self, color: ColorLike) -> None:
-        """Set the color of the spinner ring."""
-        self._bar_color = QColor(color)
-        self._spinner.set_bar_color(self._bar_color)
+    def set_bar_color(self, color: ColorLike | None) -> None:
+        """Set the color of the spinner. None or an invalid color goes back to the palette's accent color."""
+        self._spinner.set_bar_color(None if color is None or not QColor(color).isValid() else color)
 
     def show_overlay(self, text: str | None = None) -> None:
         """Disable the parent widget, optionally update the message, and show the overlay on top of it."""

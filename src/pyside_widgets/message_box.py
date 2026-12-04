@@ -5,7 +5,7 @@ standard-button API, and a collapsible detail section for tracebacks or log dump
 
 import traceback
 
-from PySide6.QtCore import QSize, Qt, Slot
+from PySide6.QtCore import QEvent, QSize, Qt, Slot
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -47,6 +47,9 @@ class ResizableMessageBox(QDialog):
     """
     Message dialog with the constructor and static helpers of ``QMessageBox``.
 
+    Icon, icon size, margins, spacing and the order of the buttons come from the active style, as in ``QMessageBox``,
+    and follow a style change while the dialog is open.
+
     The static helpers return the clicked ``QMessageBox.StandardButton``, so code written for ``QMessageBox`` keeps
     working:
 
@@ -80,13 +83,11 @@ class ResizableMessageBox(QDialog):
         self._icon = QMessageBox.Icon.NoIcon
         self._clicked_button: QMessageBox.StandardButton | None = None
 
+        # No margins or spacing are set on the layouts: they then ask the style, also after a style change.
         root = QVBoxLayout(self)
-        root.setSpacing(10)
-        root.setContentsMargins(16, 16, 16, 12)
 
         # Top row: icon + message
         top = QHBoxLayout()
-        top.setSpacing(12)
 
         self._icon_label = QLabel()
         self._icon_label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -123,7 +124,6 @@ class ResizableMessageBox(QDialog):
 
         # Button row
         btn_row = QHBoxLayout()
-        btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.addStretch(1)
 
         self._detail_toggle = QPushButton(self.tr("Show Details"))
@@ -178,6 +178,13 @@ class ResizableMessageBox(QDialog):
                 QMessageBox.StandardButton.Cancel if has_cancel else QMessageBox.StandardButton.NoButton
             )
         self.done(self._clicked_button.value)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        # The icon label holds a pixmap of the previous style. changeEvent also runs while the base classes are
+        # being constructed, before the label exists.
+        if event.type() == QEvent.Type.StyleChange and hasattr(self, "_button_box"):
+            self.set_icon(self._icon)
 
     # Public API
 

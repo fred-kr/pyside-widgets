@@ -38,14 +38,14 @@ Import every widget from the package root: `from pyside_widgets import SettingCa
 |---|---|---|
 | `DecimalSpinBox` | `QAbstractSpinBox` | Spin box backed by `decimal.Decimal` with range clamping and configurable precision. |
 | `EnumComboBox` | `QComboBox` | Combo box populated from a python `Enum`, with an optional "no selection" row. |
-| `ToggleSwitch`, `AnimatedToggleSwitch` | `QCheckBox` | Check box drawn as a toggle switch, optionally animated. |
+| `ToggleSwitch`, `AnimatedToggleSwitch` | `QCheckBox` | Check box drawn as a toggle switch in the look of the active style, optionally animated. |
 | `ColorPickerButton` | `QPushButton` | Button that shows a color and opens `QColorDialog`. |
 | `LabeledSlider`, `ValueSlider` | `QWidget`, `QSlider` | Slider with the current value drawn above the handle; `LabeledSlider` adds a title and min/max labels. |
 | `GroupedComboBox` | `QComboBox` | Combo box with bold group headers and separators that cannot be selected. |
 | `CommandBar` | `QToolBar` | Toolbar whose buttons fill the width or align to one side. |
-| `SettingCard` | `QFrame` | Card with icon, title, description, editor widget and reset button. |
+| `SettingCard` | `QFrame` | Card with icon, title, description, editor widget and reset button, framed like a group box of the active style. |
 | `DataTreeWidget`, `SearchableDataTreeWidget` | `QTreeWidget`, `QWidget` | Tree view of nested dicts, lists, arrays and tracebacks, with search and sort. |
-| `OverlayWidget`, `IndeterminateSpinner` | `QWidget` | Translucent overlay with spinner that covers and disables its parent; the spinner is usable on its own. |
+| `OverlayWidget`, `IndeterminateSpinner` | `QWidget` | Translucent overlay in the palette's window color with spinner that covers and disables its parent; the spinner is usable on its own. |
 | `ResizableMessageBox` | `QDialog` | Resizable `QMessageBox` replacement with selectable text and a collapsible detail section. |
 | `JupyterConsoleWindow` | `QWidget` | In-process Jupyter console (needs the `jupyter` extra). |
 
@@ -103,7 +103,7 @@ These rules hold for every widget in the package. Follow them when you add one.
 | Added API | Methods are snake_case. Signals are named `sig_<name>`. | One style for everything the package adds. |
 | Qt properties | A property is camelCase and has the accessors `get_x()` and `set_x()`, plus `setX` as a second name of the setter. | `pyside6-uic` writes a Designer property `fooBar` as the call `setFooBar(value)`. It does not use `setProperty`. |
 | Value widgets | One property is the USER property and has a change signal: `ColorPickerButton.color`, `EnumComboBox.currentEnum`, `DecimalSpinBox.decimalValue`, `LabeledSlider.sliderValue`. | Item delegates and `QDataWidgetMapper` read and write an editor through its USER property. |
-| Styling | No widget calls `setStyleSheet`. Colors come from the palette, fonts from the widget font, custom drawing happens in `paintEvent`. | A style sheet on a widget cascades into its children and replaces the application's own style sheet for that widget. |
+| Styling | No widget calls `setStyleSheet`. Colors come from the palette, fonts from the widget font, sizes from `QStyle.pixelMetric()`, frames and panels from `QStyle.drawPrimitive()`. All of it is read when the widget paints or lays out, never stored. | A style sheet on a widget cascades into its children and replaces the application's own style sheet for that widget. A stored color or size is wrong after the application changes its style or palette. |
 
 Two consequences are worth knowing:
 
@@ -113,6 +113,34 @@ Two consequences are worth knowing:
 - From Python, read and write a property by name with `widget.property("currentEnum")` and
   `widget.setProperty("currentEnum", member)`. `QMetaProperty.write()` converts an enum member to its plain value
   before the widget sees it.
+
+## Application style and palette
+
+Every widget follows `QApplication.setStyle()`, a palette change and a switch between the light and the dark color
+scheme, also while it is shown. No widget needs to be created again.
+
+| Widget | From the style | From the palette |
+|---|---|---|
+| `ToggleSwitch`, `AnimatedToggleSwitch` | Size from the check box indicator. In Fusion and Windows the track is the style's text-field frame and the handle its button panel. In the other styles (`windows11`, `windowsvista`, macOS) the switch is a pill. Focus frame. Animations stop when the style turns widget animations off. | Accent color for the checked track, base color for the unchecked track, disabled colors. |
+| `SettingCard` | Group box frame, layout margins and spacing, small icon size. | Text colors; the description uses the placeholder text color. |
+| `OverlayWidget`, `IndeterminateSpinner` | | Window color (translucent) for the layer, window text color for the message, accent color for the spinner. |
+| `ColorPickerButton` | Button frame, focus frame, button icon size. | Outline of the color swatch. |
+| `GroupedComboBox` | Separator line and height, indentation of child items. | Midlight color behind headers. |
+| `CommandBar` | Small icon size, toolbar margins and item spacing. | |
+| `ResizableMessageBox` | Icon and icon size, layout margins and spacing, button order. | |
+| `LabeledSlider`, `ValueSlider` | Slider, handle position, text rendering of the value, gap next to the title. | Window text color for the value. |
+
+A color or size that you set yourself wins and no longer follows the application: the color arguments of
+`ToggleSwitch`, `OverlayWidget.set_bg_color()`, `OverlayWidget.set_bar_color()`, `SettingCard.set_icon_size()`,
+`CommandBar.setIconSize()`. Pass `None` to the two overlay setters, or an empty `QSize` to `set_icon_size()`, to
+follow the application again.
+
+`JupyterConsoleWindow` is the exception. qtconsole colors the console through a style sheet with fixed colors. With
+`style="auto"` (the default) the console uses the dark scheme on a dark palette and the light scheme on a light one.
+
+To check a style, start the gallery with `uv run pyside-widgets-demo` and switch style and color scheme in its
+toolbar. `uv run pyside-widgets-demo -style windowsvista` starts in a given style. The `SettingCard`,
+`ColorPickerButton` and toggle tabs show native widgets below the custom ones for comparison.
 
 ## Qt Designer
 
@@ -158,8 +186,10 @@ uv sync --group dev --extra jupyter
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run pyright
-uv run pyside-widgets-demo        # widget gallery
+uv run pyside-widgets-demo        # widget gallery with a style and color scheme switcher
 ```
 
-Tests use `pytest-qt` and run offscreen (`QT_QPA_PLATFORM=offscreen` is set in `tests/conftest.py`). Changes between
-versions are listed in [CHANGELOG.md](CHANGELOG.md).
+Tests use `pytest-qt` and run offscreen (`QT_QPA_PLATFORM=offscreen` is set in `tests/conftest.py`).
+`tests/test_style_switching.py` switches the application style and palette under every widget. The `windowsvista` and
+`windows11` styles exist on Windows only, so those cases are skipped on other platforms: run the tests on Windows
+after a change to a widget that paints itself. Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).

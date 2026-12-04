@@ -1,4 +1,9 @@
-"""Tabbed demo of every widget in the package. Run with ``uv run pyside-widgets-demo``."""
+"""
+Tabbed demo of every widget in the package. Run with ``uv run pyside-widgets-demo``.
+
+The toolbar switches the application style and the color scheme at runtime, to check that every widget follows.
+Start with another style through Qt's own option: ``pyside-widgets-demo -style windowsvista``.
+"""
 
 import enum
 import sys
@@ -11,12 +16,18 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QApplication,
     QCheckBox,
+    QComboBox,
+    QGroupBox,
+    QHBoxLayout,
     QLabel,
     QMainWindow,
     QPushButton,
+    QRadioButton,
     QSlider,
+    QStyleFactory,
     QTabWidget,
     QTextEdit,
+    QToolBar,
     QVBoxLayout,
     QWidget,
 )
@@ -96,10 +107,53 @@ def _vbox_tab(*widgets: QWidget, stretch_last: bool = False) -> QWidget:
     return container
 
 
+def _native_reference() -> QGroupBox:
+    """Widgets drawn entirely by the style, to compare the custom widgets of a tab with."""
+    box = QGroupBox("Native widgets for comparison")
+    layout = QHBoxLayout(box)
+    check_box = QCheckBox("Check box")
+    check_box.setChecked(True)
+    radio_button = QRadioButton("Radio button")
+    radio_button.setChecked(True)
+    combo_box = QComboBox()
+    combo_box.addItems(["Combo box", "Second item"])
+    for widget in (check_box, radio_button, QPushButton("Push button"), combo_box, QSlider(Qt.Orientation.Horizontal)):
+        layout.addWidget(widget)
+    return box
+
+
+def _style_toolbar(app: QApplication) -> QToolBar:
+    """Toolbar that switches the application style and the color scheme while the gallery is open."""
+    toolbar = QToolBar("Appearance")
+    toolbar.setMovable(False)
+
+    style_box = QComboBox()
+    style_box.addItems(QStyleFactory.keys())
+    style_box.setCurrentIndex(style_box.findText(app.style().name(), Qt.MatchFlag.MatchFixedString))
+    style_box.textActivated.connect(lambda name: QApplication.setStyle(name))
+
+    scheme_box = QComboBox()
+    for label, scheme in (
+        ("System", Qt.ColorScheme.Unknown),
+        ("Light", Qt.ColorScheme.Light),
+        ("Dark", Qt.ColorScheme.Dark),
+    ):
+        scheme_box.addItem(label, scheme)
+    # Has an effect where the platform plugin supports explicit color schemes (Windows, macOS, most Linux desktops).
+    scheme_box.activated.connect(lambda index: app.styleHints().setColorScheme(scheme_box.itemData(index)))
+
+    toolbar.addWidget(QLabel(" Style: "))
+    toolbar.addWidget(style_box)
+    toolbar.addWidget(QLabel("  Color scheme: "))
+    toolbar.addWidget(scheme_box)
+    return toolbar
+
+
 def build_gallery(app: QApplication) -> QMainWindow:
     """Build the gallery window without showing it."""
     window = QMainWindow()
     window.setWindowTitle("Widget Gallery")
+    window.addToolBar(_style_toolbar(app))
     tabs = QTabWidget()
 
     # GroupedComboBox
@@ -155,7 +209,10 @@ def build_gallery(app: QApplication) -> QMainWindow:
     )
     setting_card.sig_reset_clicked.connect(lambda: setting_widget.set_current_enum(SettingEnum.DEFAULT))
     plain_card = SettingCard(title="Card without description or icon", editor_widget=ToggleSwitch())
-    tabs.addTab(_vbox_tab(setting_card, plain_card), "SettingCard")
+    disabled_card = SettingCard(title="Disabled card", description="Follows the palette's disabled colors")
+    disabled_card.set_editor_widget(DecimalSpinBox())
+    disabled_card.setEnabled(False)
+    tabs.addTab(_vbox_tab(setting_card, plain_card, disabled_card, _native_reference()), "SettingCard")
 
     # DataTreeWidget / SearchableDataTreeWidget
     tabs.addTab(_vbox_tab(DataTreeWidget(data=_example_data()), stretch_last=True), "DataTreeWidget")
@@ -235,15 +292,29 @@ def build_gallery(app: QApplication) -> QMainWindow:
 
     btn_set_invalid_color = QPushButton("Set Invalid Color (ignored)")
     btn_set_invalid_color.clicked.connect(lambda: color_picker.set_color(QColor("invalid_color")))
-    tabs.addTab(_vbox_tab(color_picker, color_picker2, btn_set_invalid_color), "ColorPickerButton")
+    tabs.addTab(_vbox_tab(color_picker, color_picker2, btn_set_invalid_color, _native_reference()), "ColorPickerButton")
 
-    # ToggleSwitch / AnimatedToggleSwitch
+    # ToggleSwitch / AnimatedToggleSwitch. Without color arguments the switches take their colors from the palette.
     toggle = ToggleSwitch()
-    animated_toggle = AnimatedToggleSwitch(checked_color="#1abc9c", pulse_checked_color="#4400B0EE")
+    animated_toggle = AnimatedToggleSwitch()
+    custom_toggle = AnimatedToggleSwitch(checked_color="#1abc9c")
     disabled_toggle = ToggleSwitch()
     disabled_toggle.setChecked(True)
     disabled_toggle.setEnabled(False)
-    tabs.addTab(_vbox_tab(toggle, animated_toggle, disabled_toggle), "Toggle / AnimatedToggle")
+    tabs.addTab(
+        _vbox_tab(
+            QLabel("ToggleSwitch"),
+            toggle,
+            QLabel("AnimatedToggleSwitch"),
+            animated_toggle,
+            QLabel('AnimatedToggleSwitch(checked_color="#1abc9c")'),
+            custom_toggle,
+            QLabel("Disabled"),
+            disabled_toggle,
+            _native_reference(),
+        ),
+        "Toggle / AnimatedToggle",
+    )
 
     # CommandBar
     command_bar = CommandBar()
@@ -290,8 +361,8 @@ def build_gallery(app: QApplication) -> QMainWindow:
 
 
 def main() -> None:
-    QApplication.setStyle("Fusion")
-    app = QApplication([])
+    # No style is forced: the gallery starts in the platform's default style. Qt reads "-style <name>" from argv.
+    app = QApplication(sys.argv)
     window = build_gallery(app)
     window.show()
     app.exec()

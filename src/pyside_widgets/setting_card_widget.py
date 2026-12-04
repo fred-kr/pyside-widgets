@@ -1,8 +1,18 @@
 from PySide6.QtCore import Property, QEvent, QSize, Qt, Signal, Slot
-from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPalette
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtGui import QIcon, QPainter, QPaintEvent, QPalette
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QStyle,
+    QStyleOptionFrame,
+    QVBoxLayout,
+    QWidget,
+)
 
-from pyside_widgets._icons import get_icon, is_dark_palette
+from pyside_widgets._icons import get_icon
 from pyside_widgets._utils import scaled_font
 
 _TITLE_FONT_SCALE = 1.15
@@ -25,9 +35,11 @@ class SettingCard(QFrame):
     """
     A card with an icon, title, description, an editor widget and a reset button.
 
-    Modelled on ``qfluentwidgets.SettingCard`` without the qfluentwidgets dependency. Fonts are derived from the
-    widget font and colors from the widget palette, so the card follows the application's font and its light or dark
-    theme. The card sets no style sheet, so nothing leaks into the editor widget.
+    Modelled on ``qfluentwidgets.SettingCard`` without the qfluentwidgets dependency. The frame is the group box
+    frame of the active style, margins and spacing are the style's layout metrics, the icon has the style's small icon
+    size, fonts are derived from the widget font and colors from the widget palette. The card therefore follows the
+    application's style, font and light or dark theme, also when they change at runtime. The card sets no style sheet,
+    so nothing leaks into the editor widget.
 
     The card does not know how to reset its editor. Connect ``sig_reset_clicked``:
 
@@ -65,7 +77,8 @@ class SettingCard(QFrame):
         self._description_label = QLabel(self)
         self._description_label.setForegroundRole(QPalette.ColorRole.PlaceholderText)
         self._icon_label = _IconLabel(QIcon(), self)
-        self._icon_label.setFixedSize(QSize(16, 16))
+        self._explicit_icon_size = False
+        self._apply_style_metrics()
 
         self.btn_reset = QPushButton(self)
         self.btn_reset.setFlat(True)
@@ -85,9 +98,8 @@ class SettingCard(QFrame):
         self._editor_layout.setContentsMargins(0, 0, 0, 0)
         self._editor_layout.addStretch(1)
 
+        # No margins or spacing are set: the layout then asks the style for them, also after a style change.
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(16)
         layout.addWidget(self._icon_label)
         layout.addLayout(text_layout, 1)
         layout.addLayout(self._editor_layout, 1)
@@ -155,7 +167,17 @@ class SettingCard(QFrame):
         return self._icon_label.size()
 
     def set_icon_size(self, size: QSize) -> None:
-        self._icon_label.setFixedSize(size)
+        """Set the icon size. An empty or invalid size goes back to the small icon size of the style."""
+        self._explicit_icon_size = not size.isEmpty()
+        if self._explicit_icon_size:
+            self._icon_label.setFixedSize(size)
+        else:
+            self._apply_style_metrics()
+
+    def _apply_style_metrics(self) -> None:
+        if not self._explicit_icon_size:
+            extent = self.style().pixelMetric(QStyle.PixelMetric.PM_SmallIconSize, None, self)
+            self._icon_label.setFixedSize(QSize(extent, extent))
 
     def _apply_fonts(self) -> None:
         font = self.font()
@@ -164,19 +186,22 @@ class SettingCard(QFrame):
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
+        # changeEvent also runs while the base classes are being constructed.
+        if not hasattr(self, "_explicit_icon_size"):
+            return
         if event.type() == QEvent.Type.FontChange:
             self._apply_fonts()
+        elif event.type() == QEvent.Type.StyleChange:
+            self._apply_style_metrics()
 
     def paintEvent(self, event: QPaintEvent) -> None:
+        # A card groups a setting the way a group box groups controls, so it borrows that frame from the style.
+        option = QStyleOptionFrame()
+        option.initFrom(self)
+        option.lineWidth = 1
+        option.midLineWidth = 0
         with QPainter(self) as painter:
-            painter.setRenderHints(QPainter.RenderHint.Antialiasing)
-            if is_dark_palette(self.palette()):
-                painter.setBrush(QColor(255, 255, 255, 13))
-                painter.setPen(QColor(0, 0, 0, 50))
-            else:
-                painter.setBrush(QColor(255, 255, 255, 170))
-                painter.setPen(QColor(0, 0, 0, 19))
-            painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 6, 6)
+            self.style().drawPrimitive(QStyle.PrimitiveElement.PE_FrameGroupBox, option, painter, self)
 
     title = Property(str, get_title, set_title)
     description = Property(str, get_description, set_description)
