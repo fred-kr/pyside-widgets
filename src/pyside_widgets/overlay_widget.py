@@ -19,7 +19,7 @@ from pyside_widgets._utils import ColorLike, get_text_color, scaled_font
 
 _TEXT_FONT_SCALE = 3.0
 """Size of the overlay message relative to the widget font."""
-_SCRIM_ALPHA = 200
+_SCRIM_ALPHA = 160
 """Opacity (of 255) of the window color the overlay lays over its parent by default."""
 
 
