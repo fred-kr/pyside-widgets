@@ -7,7 +7,7 @@ What Designer and ``pyside6-uic`` require of a listed class:
 
 - It is created as ``Widget(parent)``, so the parent is its first argument and no other argument is required.
 - A property ``fooBar`` set in Designer becomes the call ``widget.setFooBar(value)`` in generated code, so every
-  designable Qt property needs a method of that name.
+designable Qt property needs a method of that name.
 
 This is a regular module, imported by ``register_widgets.py``, the script that Designer executes. The table lives here
 and not in that script because Designer runs a script with separate global and local namespaces, where a class body

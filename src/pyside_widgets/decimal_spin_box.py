@@ -270,7 +270,7 @@ class DecimalSpinBox(QAbstractSpinBox):
     # "QVariant" rather than object, so that Qt can hand over a float, int or str as well as a Decimal.
     # PySide6 accepts the type name as a string; its stubs only declare `type`.
     decimalValue = Property(
-        "QVariant",  # pyright: ignore[reportArgumentType]
+        "QVariant",  # ty: ignore[invalid-argument-type]
         value,
         setValue,
         notify=valueChanged,

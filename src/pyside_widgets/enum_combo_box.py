@@ -161,7 +161,7 @@ class EnumComboBox[T: Enum](QComboBox):
     # "QVariant" rather than object: an object-typed property rejects the int or str a member turns into inside Qt.
     # PySide6 accepts the type name as a string; its stubs only declare `type`.
     currentEnum = Property(
-        "QVariant",  # pyright: ignore[reportArgumentType]
+        "QVariant",  # ty: ignore[invalid-argument-type]
         get_current_enum,
         set_current_enum,
         notify=sig_current_enum_changed,

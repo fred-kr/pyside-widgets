@@ -1,8 +1,8 @@
 import enum
 from typing import Any, cast
 
-from PySide6.QtCore import QEvent, QModelIndex, QObject, QPersistentModelIndex, QRect, QSize, Qt
-from PySide6.QtGui import QMouseEvent, QPainter, QPalette, QStandardItem, QStandardItemModel
+from PySide6.QtCore import QEvent, QModelIndex, QObject, QPersistentModelIndex, QSize, Qt
+from PySide6.QtGui import QMouseEvent, QPainter, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -142,15 +142,15 @@ class GroupedComboBoxDelegate(QStyledItemDelegate):
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: ModelIndex) -> None:
         item_type = index.data(ItemTypeRole)
         # The PySide6 stubs declare the fields of QStyleOption without a type, hence the casts.
-        rect = cast(QRect, option.rect)
-        palette = cast(QPalette, option.palette)
+        rect = option.rect
+        palette = option.palette
 
         if item_type == ItemType.SEPARATOR:
             separator = QStyleOption()
             separator.rect = rect
             separator.palette = palette
             self._style(option).drawPrimitive(
-                QStyle.PrimitiveElement.PE_IndicatorToolBarSeparator, separator, painter, cast(QWidget, option.widget)
+                QStyle.PrimitiveElement.PE_IndicatorToolBarSeparator, separator, painter, option.widget
             )
             return
 
@@ -158,7 +158,7 @@ class GroupedComboBoxDelegate(QStyledItemDelegate):
         own = QStyleOptionViewItem(option)
         if item_type == ItemType.PARENT:
             painter.fillRect(rect, palette.midlight())
-            state = cast(QStyle.StateFlag, own.state) | QStyle.StateFlag.State_Enabled
+            state = own.state | QStyle.StateFlag.State_Enabled
             own.state = state & ~(QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_MouseOver)
         elif item_type == ItemType.CHILD:
             indent = self._child_indent(option)

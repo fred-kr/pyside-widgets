@@ -14,7 +14,7 @@ except ImportError as exc:
     ) from exc
 
 if TYPE_CHECKING:
-    import jupyter_client
+    pass
 
 type ConsoleStyle = Literal["auto", "lightbg", "linux", "nocolor"]
 """
@@ -39,10 +39,10 @@ class JupyterConsoleWidget(inprocess.QtInProcessRichJupyterWidget, QWidget):
         self._applied_scheme = ""
         self._apply_console_style()
 
-        self.kernel_manager: inprocess.QtInProcessKernelManager = inprocess.QtInProcessKernelManager()
+        self.kernel_manager = inprocess.QtInProcessKernelManager()
         self.kernel_manager.start_kernel()
 
-        self.kernel_client: jupyter_client.blocking.client.BlockingKernelClient = self.kernel_manager.client()
+        self.kernel_client = self.kernel_manager.client()
         self.kernel_client.start_channels()
 
         app_inst = QApplication.instance()
