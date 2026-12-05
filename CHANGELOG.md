@@ -38,6 +38,15 @@ changed; the table lists how to get the old look back where that is possible.
 
 ### Added
 
+- `CollapsibleWidget`: a header with an expand indicator and a title that shows or hides one content widget, with a
+  slide animation that follows the style's animation duration. Listed in Designer's widget box.
+- **`SettingCard` and `CollapsibleWidget` are containers in Qt Designer.** Drop a widget on a `SettingCard` to make it
+  the editor; drop widgets on the page of a `CollapsibleWidget`. Designer saves the child in the form and
+  `pyside6-uic` output calls `set_editor_widget()` or `set_content_widget()` with it. Before, the editor could only
+  be set in code. The new module `pyside_widgets.plugins.container_extension` holds the extension;
+  `DesignerWidget` has a new optional field `slot`.
+- `SettingCard.editor_widget` becomes `None` when the editor is reparented or deleted without a call to
+  `set_editor_widget()`. Before, the attribute kept pointing at the widget that had left the card.
 - `OverlayWidget.set_bg_color(None)`, `OverlayWidget.set_bar_color(None)` and `IndeterminateSpinner.set_bar_color(None)`
   go back to the palette color. `IndeterminateSpinner.get_bar_color()`.
 - `SettingCard.set_icon_size(QSize())` goes back to the icon size of the style.

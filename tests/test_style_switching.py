@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from pyside_widgets import (
     AnimatedToggleSwitch,
+    CollapsibleWidget,
     ColorPickerButton,
     CommandBar,
     DecimalSpinBox,
@@ -167,6 +168,8 @@ def _gallery(qtbot) -> tuple[QWidget, dict[str, QWidget]]:
         "SettingCard": SettingCard(
             title="Title", description="Description", icon=get_icon("Settings"), editor_widget=QSpinBox()
         ),
+        "CollapsibleWidget": CollapsibleWidget(title="Title", content_widget=QSpinBox(), expanded=True),
+        "CollapsibleWidget (collapsed)": CollapsibleWidget(title="Title", content_widget=QSpinBox()),
         "ColorPickerButton": ColorPickerButton(),
         "ColorPickerButton (background)": ColorPickerButton(show_icon=False),
         "GroupedComboBox": combo,
@@ -438,6 +441,39 @@ def test_setting_card_keeps_an_explicit_icon_size_across_styles(qtbot):
 
     card.set_icon_size(QSize())  # back to the style
     assert card.get_icon_size() == QSize(40, 40)
+
+
+# CollapsibleWidget
+
+
+def test_collapsible_header_is_drawn_and_sized_by_the_style(qtbot):
+    section = CollapsibleWidget(title="Title")
+    qtbot.addWidget(section)
+    header = section.btn_toggle
+    small = header.sizeHint()
+
+    style = _RecordingStyle()
+    header.setStyle(style)
+    header.grab()
+    assert QStyle.PrimitiveElement.PE_IndicatorBranch in style.primitives
+
+    metrics = _MetricStyle({Metric.PM_SmallIconSize: 40, Metric.PM_CheckBoxLabelSpacing: 30})
+    header.setStyle(metrics)
+    large = header.sizeHint()
+    assert large.height() >= 40
+    assert large.width() >= small.width() + 24  # the indicator grew by at least 24 px
+
+
+def test_collapsible_animation_takes_the_duration_of_the_style(qtbot):
+    section = CollapsibleWidget(title="Title", content_widget=QSpinBox())
+    qtbot.addWidget(section)
+    style = _MetricStyle({}, {QStyle.StyleHint.SH_Widget_Animation_Duration: 321})
+    section.setStyle(style)
+    section.show()
+    section.expand()
+    assert section._animation.duration() == 321
+    assert section._animation.state() == section._animation.State.Running
+    section.set_animated(False)
 
 
 # ColorPickerButton

@@ -44,6 +44,7 @@ Import every widget from the package root: `from pyside_widgets import SettingCa
 | `GroupedComboBox` | `QComboBox` | Combo box with bold group headers and separators that cannot be selected. |
 | `CommandBar` | `QToolBar` | Toolbar whose buttons fill the width or align to one side. |
 | `SettingCard` | `QFrame` | Card with icon, title, description, editor widget and reset button, framed like a group box of the active style. |
+| `CollapsibleWidget` | `QWidget` | Header with an expand indicator and a title that shows or hides one content widget, with a slide animation. |
 | `DataTreeWidget`, `SearchableDataTreeWidget` | `QTreeWidget`, `QWidget` | Tree view of nested dicts, lists, arrays and tracebacks, with search and sort. |
 | `OverlayWidget`, `IndeterminateSpinner` | `QWidget` | Translucent overlay in the palette's window color with spinner that covers and disables its parent; the spinner is usable on its own. |
 | `ResizableMessageBox` | `QDialog` | Resizable `QMessageBox` replacement with selectable text and a collapsible detail section. |
@@ -75,6 +76,43 @@ print(spin_box.value())
 1000
 ```
 
+## Show and hide content with a CollapsibleWidget
+
+A `CollapsibleWidget` holds one content widget below a clickable header. It starts collapsed. Put several widgets
+into one container widget and pass that.
+
+```python
+from PySide6.QtWidgets import QApplication, QFormLayout, QSpinBox, QWidget
+from pyside_widgets import CollapsibleWidget
+
+app = QApplication([])
+form = QWidget()
+QFormLayout(form).addRow("Sampling rate", QSpinBox())
+
+section = CollapsibleWidget(title="Advanced", content_widget=form)
+section.sig_expanded_changed.connect(lambda expanded: print("expanded:", expanded))
+print(section.get_expanded(), form.isVisibleTo(section))
+section.expand()
+print(section.get_expanded(), form.isVisibleTo(section))
+```
+
+```text
+False False
+expanded: True
+True True
+```
+
+The user toggles the widget with a click on the header, or with Space while the header has keyboard focus. From
+code, call `expand()`, `collapse()`, `toggle()` or `set_expanded(bool)`.
+
+The content slides open over the animation duration of the active style. It switches at once in three cases: the
+style turns widget animations off, `animated` is false, or the widget is not visible. The sliding content keeps its
+full height and is uncovered from the top, so its own size limits are never changed.
+
+The widget sets its own vertical size policy. The policy is `Fixed` while the widget is collapsed or animating: a
+parent layout then gives it exactly the height of the header, without a stretch below it. Once expanded, the
+policy is the vertical policy of the content widget, so a `QTextEdit` as content takes the spare height.
+
 ## Compare the answer of a ResizableMessageBox
 
 The static helpers return a `QMessageBox.StandardButton`, like the `QMessageBox` helpers they replace.
@@ -101,7 +139,8 @@ These rules hold for every widget in the package. Follow them when you add one.
 | Constructor | `parent` is the first parameter. Every other parameter is keyword-only. | Designer and `pyside6-uic` create a widget as `Widget(parent)`. |
 | Mirrored API | A method that mirrors the Qt class a widget replaces keeps the Qt name: `DecimalSpinBox.setValue`, `LabeledSlider.setRange`. | The widget is a drop-in replacement. |
 | Added API | Methods are snake_case. Signals are named `sig_<name>`. | One style for everything the package adds. |
-| Qt properties | A property is camelCase and has the accessors `get_x()` and `set_x()`, plus `setX` as a second name of the setter. | `pyside6-uic` writes a Designer property `fooBar` as the call `setFooBar(value)`. It does not use `setProperty`. |
+| Qt properties | A property is camelCase and has the accessors `get_x()` and `set_x()`, plus `setX` as a second name of the setter. | `pyside6-uic` writes a property `fooBar` as the call `setFooBar(value)`. For a property that the form marks with `stdset="0"`, as Designer does when it saves these widgets, it writes `setProperty("fooBar", value)`. Both calls must work. |
+| Child widget slots | A widget that holds one child widget (`SettingCard.editor_widget`, `CollapsibleWidget.content_widget`) keeps it as its own direct child, takes it through one setter that also accepts `None`, and sets the attribute to `None` when the child is reparented or deleted. | Designer's container extension works on exactly that contract, see [Qt Designer](#qt-designer). |
 | Value widgets | One property is the USER property and has a change signal: `ColorPickerButton.color`, `EnumComboBox.currentEnum`, `DecimalSpinBox.decimalValue`, `LabeledSlider.sliderValue`. | Item delegates and `QDataWidgetMapper` read and write an editor through its USER property. |
 | Styling | No widget calls `setStyleSheet`. Colors come from the palette, fonts from the widget font, sizes from `QStyle.pixelMetric()`, frames and panels from `QStyle.drawPrimitive()`. All of it is read when the widget paints or lays out, never stored. | A style sheet on a widget cascades into its children and replaces the application's own style sheet for that widget. A stored color or size is wrong after the application changes its style or palette. |
 
@@ -123,6 +162,7 @@ scheme, also while it is shown. No widget needs to be created again.
 |---|---|---|
 | `ToggleSwitch`, `AnimatedToggleSwitch` | Size from the check box indicator. In Fusion and Windows the track is the style's text-field frame and the handle its button panel. In the other styles (`windows11`, `windowsvista`, macOS) the switch is a pill. Focus frame. Animations stop when the style turns widget animations off. | Accent color for the checked track, base color for the unchecked track, disabled colors. |
 | `SettingCard` | Group box frame, layout margins and spacing, small icon size. | Text colors; the description uses the placeholder text color. |
+| `CollapsibleWidget` | Header: branch indicator of a tree view (arrow, chevron or plus box), hover, pressed and focus look of a tool button, small icon size, check box label spacing. Duration of the slide animation. | Button text color for the title. |
 | `OverlayWidget`, `IndeterminateSpinner` | | Window color (translucent) for the layer, window text color for the message, accent color for the spinner. |
 | `ColorPickerButton` | Button frame, focus frame, button icon size. | Outline of the color swatch. |
 | `GroupedComboBox` | Separator line and height, indentation of child items. | Midlight color behind headers. |
@@ -139,7 +179,7 @@ A color or size that you set yourself wins and no longer follows the application
 `style="auto"` (the default) the console uses the dark scheme on a dark palette and the light scheme on a light one.
 
 To check a style, start the gallery with `uv run pw-demo` and switch style and color scheme in its
-toolbar. `uv run pw-demo -style windowsvista` starts in a given style. The `SettingCard`,
+toolbar. `uv run pw-demo -style windowsvista` starts in a given style. The `SettingCard`, `CollapsibleWidget`,
 `ColorPickerButton` and toggle tabs show native widgets below the custom ones for comparison.
 
 ## Qt Designer
@@ -156,9 +196,9 @@ editable install, so without it the plugins fail with `ModuleNotFoundError: No m
 Designer shows no custom widgets. If you start `pyside6-designer` yourself, set both variables.
 
 The widget box lists `ColorPickerButton`, `DecimalSpinBox`, `EnumComboBox`, `GroupedComboBox`, `LabeledSlider`,
-`ToggleSwitch`, `AnimatedToggleSwitch`, `DataTreeWidget`, `SearchableDataTreeWidget`, `SettingCard` and
-`CommandBar`. `ResizableMessageBox` and `OverlayWidget` are not listed: a dialog is not a child of a form, and an
-overlay positions itself outside any layout. Create both in code.
+`ToggleSwitch`, `AnimatedToggleSwitch`, `DataTreeWidget`, `SearchableDataTreeWidget`, `SettingCard`,
+`CollapsibleWidget` and `CommandBar`. `ResizableMessageBox` and `OverlayWidget` are not listed: a dialog is not a
+child of a form, and an overlay positions itself outside any layout. Create both in code.
 
 Forms reference the widgets with `<header>pyside_widgets</header>`, so `pyside6-uic` output imports them from the
 package root. `DecimalSpinBox` exposes `decimalPlaces`, `minimumValue`, `maximumValue` and `stepSize` as Designer
@@ -167,6 +207,43 @@ properties; the Python accessors keep the Qt names (`decimals()`, `minimum()`, .
 To list a new widget, add one row to `DESIGNER_WIDGETS` in
 [designer_widgets.py](src/pyside_widgets/plugins/designer_widgets.py). `tests/test_designer_plugins.py` then checks
 that the widget meets the constructor and setter rules above and that `pyside6-uic` output for it runs.
+
+### Place the editor of a SettingCard and the content of a CollapsibleWidget
+
+Both widgets are containers for one child widget in Designer. Designer saves the child inside the container, and
+`pyside6-uic` attaches it with the setter you would call in code:
+
+```python
+self.settingCard = SettingCard(Form)
+self.spinBox = QSpinBox(self.settingCard)
+self.settingCard.set_editor_widget(self.spinBox)
+
+self.collapsibleWidget = CollapsibleWidget(Form)
+self.collapsibleWidget.setProperty("expanded", True)
+self.content = QWidget(self.collapsibleWidget)
+self.collapsibleWidget.set_content_widget(self.content)
+```
+
+`SettingCard`: drop a widget from the widget box on the card. That widget becomes the editor. To use several
+widgets, drop a plain `QWidget` first and lay your widgets out inside it. To replace the editor, select it, press
+Delete and drop another widget.
+
+`CollapsibleWidget`: a new one comes with an empty page named `content`. Drop widgets on the page, then select
+the `CollapsibleWidget` and choose a layout: Designer applies it to the page. A click on the header selects the
+widget and does not toggle it. Collapse and expand it with the `expanded` property. Designer saves that property
+as you leave it, so set it to the state the application starts in.
+
+A container holds one widget. A widget you drop on a container that already holds one is not taken: Designer
+shows it on top of the container and does not write it to the form. Delete it.
+
+The container support is a `QDesignerContainerExtension`, written once for both widgets in
+[container_extension.py](src/pyside_widgets/plugins/container_extension.py). To make another widget of the package a
+container, give its row in `DESIGNER_WIDGETS` a `Slot` that names the attribute and the setter, and follow the
+"Child widget slots" rule in the conventions table.
+
+Checked with PySide6 6.12 on 2026-12-05 by running Designer without a display: loading and saving a form, the
+generated code, deleting an editor with undo and redo, and the header click. Dropping with the mouse cannot be
+run that way and was not checked by a test.
 
 Do not define classes or functions in
 [register_widgets.py](src/pyside_widgets/plugins/register_widgets.py), the script Designer executes. Designer runs it
@@ -184,6 +261,10 @@ widget box only lacks the custom widgets. Put such code in a module and import i
 - `GroupedComboBox` protects headers from popup clicks through an event filter on its view. A view set with
   `setView()` does not get that filter.
 - `LabeledSlider` is horizontal only.
+- `CollapsibleWidget` holds one content widget and owns its vertical size policy: a policy you set is replaced on
+  the next state change. Its title and content are not indented relative to each other.
+- A widget style set with `setStyle()` on a `CollapsibleWidget` or `SettingCard` does not reach the child widgets
+  they are built from. That is how `QWidget.setStyle()` works. Set the style on the application.
 
 ## Development
 

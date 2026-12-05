@@ -68,6 +68,32 @@ def test_set_editor_widget_replaces_the_editor(card: SettingCard):
     assert replacement.parent() is None
 
 
+def test_editor_is_a_direct_child_of_the_card(card: SettingCard):
+    """Qt Designer moves a container's page back under the container if it finds it anywhere else."""
+    assert card.editor_widget is not None
+    assert card.editor_widget.parent() is card
+
+
+def test_editor_that_leaves_the_card_is_forgotten(qtbot, card: SettingCard):
+    """Qt Designer and application code can reparent or delete the editor without calling set_editor_widget()."""
+    other = QWidget()
+    qtbot.addWidget(other)
+    moved = card.editor_widget
+    assert moved is not None
+    moved.setParent(other)
+    assert card.editor_widget is None
+
+    deleted = QSpinBox()
+    card.set_editor_widget(deleted)
+    deleted.deleteLater()
+    qtbot.waitUntil(lambda: card.editor_widget is None)
+
+    replacement = QSpinBox()
+    card.set_editor_widget(replacement)  # the stale reference does not get in the way
+    assert card.editor_widget is replacement
+    assert replacement.parent() is card
+
+
 def test_card_does_not_restyle_widgets_inside_the_editor(qtbot):
     """A style sheet on the card would cascade into every QLabel below it; the card must not set one."""
     reference = QLabel("reference")

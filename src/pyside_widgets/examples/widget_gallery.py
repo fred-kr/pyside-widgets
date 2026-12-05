@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QRadioButton,
     QSlider,
+    QSpinBox,
     QStyleFactory,
     QTabWidget,
     QTextEdit,
@@ -34,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from pyside_widgets import (
     AnimatedToggleSwitch,
+    CollapsibleWidget,
     ColorPickerButton,
     CommandBar,
     DataTreeWidget,
@@ -213,6 +216,33 @@ def build_gallery(app: QApplication) -> QMainWindow:
     disabled_card.set_editor_widget(DecimalSpinBox())
     disabled_card.setEnabled(False)
     tabs.addTab(_vbox_tab(setting_card, plain_card, disabled_card, _native_reference()), "SettingCard")
+
+    # CollapsibleWidget
+    acquisition_form = QWidget()
+    acquisition_layout = QFormLayout(acquisition_form)
+    acquisition_layout.addRow("Sampling rate", QSpinBox())
+    acquisition_layout.addRow("Channels", QSpinBox())
+    acquisition_layout.addRow("Trigger", QCheckBox("Start on rising edge"))
+    animated_section = CollapsibleWidget(title="Acquisition (animated)", content_widget=acquisition_form)
+    animated_section.sig_expanded_changed.connect(lambda expanded: print(f"Acquisition expanded: {expanded}"))
+
+    notes = QLabel("The content keeps its height while it slides open. " * 6)
+    notes.setWordWrap(True)
+    instant_section = CollapsibleWidget(title="Notes (animated=False)", content_widget=notes, animated=False)
+
+    log_section = CollapsibleWidget(
+        title="Log (expanded, content takes the spare height)",
+        content_widget=QTextEdit("An expanding content widget makes the expanded section expanding as well."),
+        expanded=True,
+    )
+    disabled_section = CollapsibleWidget(title="Disabled section", content_widget=QLabel("Not reachable"))
+    disabled_section.setEnabled(False)
+    tabs.addTab(
+        _vbox_tab(
+            animated_section, instant_section, disabled_section, _native_reference(), log_section, stretch_last=True
+        ),
+        "CollapsibleWidget",
+    )
 
     # DataTreeWidget / SearchableDataTreeWidget
     tabs.addTab(_vbox_tab(DataTreeWidget(data=_example_data()), stretch_last=True), "DataTreeWidget")

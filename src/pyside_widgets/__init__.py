@@ -7,6 +7,7 @@ access because they need the optional ``qtconsole`` dependency (``pip install "p
 from importlib import import_module
 from typing import TYPE_CHECKING
 
+from pyside_widgets.collapsible_widget import CollapsibleWidget
 from pyside_widgets.color_picker_button import ColorPickerButton
 from pyside_widgets.command_bar import CommandBar
 from pyside_widgets.data_tree_widget import DataTreeWidget, SearchableDataTreeWidget
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AnimatedToggleSwitch",
+    "CollapsibleWidget",
     "ColorPickerButton",
     "CommandBar",
     "DataTreeWidget",

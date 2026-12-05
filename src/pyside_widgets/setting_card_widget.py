@@ -1,4 +1,4 @@
-from PySide6.QtCore import Property, QEvent, QSize, Qt, Signal, Slot
+from PySide6.QtCore import Property, QChildEvent, QEvent, QSize, Qt, Signal, Slot
 from PySide6.QtGui import QIcon, QPainter, QPaintEvent, QPalette
 from PySide6.QtWidgets import (
     QFrame,
@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
 from pyside_widgets._icons import get_icon
 from pyside_widgets._utils import scaled_font
@@ -126,10 +127,11 @@ class SettingCard(QFrame):
         previous = self.editor_widget
         if previous is widget:
             return
-        if previous is not None:
+        # Assigned first: taking the previous editor out sends a child event that clears a matching reference.
+        self.editor_widget = widget
+        if previous is not None and isValid(previous):
             self._editor_layout.removeWidget(previous)
             previous.setParent(None)
-        self.editor_widget = widget
         if widget is not None:
             self._editor_layout.addWidget(widget, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
@@ -193,6 +195,13 @@ class SettingCard(QFrame):
             self._apply_fonts()
         elif event.type() == QEvent.Type.StyleChange:
             self._apply_style_metrics()
+
+    def childEvent(self, event: QChildEvent) -> None:
+        super().childEvent(event)
+        # Qt Designer and application code can move or delete the editor without calling set_editor_widget().
+        editor = getattr(self, "editor_widget", None)
+        if event.removed() and editor is not None and (not isValid(editor) or event.child() is editor):
+            self.editor_widget = None
 
     def paintEvent(self, event: QPaintEvent) -> None:
         # A card groups a setting the way a group box groups controls, so it borrows that frame from the style. The
