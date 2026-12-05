@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QStyle,
     QStyleOption,
+    QStyleOptionButton,
     QStyleOptionToolButton,
     QStyleOptionViewItem,
     QWidget,
@@ -81,7 +82,7 @@ class _HeaderButton(QAbstractButton):
 
     def _styled_size(self, content: QSize) -> QSize:
         """``content`` plus the padding the style gives a tool button."""
-        return self.style().sizeFromContents(QStyle.ContentsType.CT_ToolButton, self._panel_option(), content, self)
+        return self.style().sizeFromContents(QStyle.ContentsType.CT_PushButton, QStyleOptionButton(), content, self)
 
     def sizeHint(self) -> QSize:
         self.ensurePolished()
