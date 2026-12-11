@@ -752,3 +752,25 @@ def test_console_color_scheme_follows_the_palette(qtbot, appearance):
         assert console._applied_scheme == "lightbg"
     finally:
         console.shutdown_kernel()
+
+
+@pytest.mark.skipif(importlib.util.find_spec("qtconsole") is None, reason="qtconsole not installed")
+def test_embedded_console_color_scheme_follows_the_palette(qtbot, appearance):
+    """
+    qtconsole's style sheet pins the console's palette, so a palette change of its parent never reaches it as a
+    PaletteChange, and Qt sends ApplicationPaletteChange to top-level widgets only.
+    """
+    from pyside_widgets import JupyterConsoleWidget
+
+    window = QWidget()
+    qtbot.addWidget(window)
+    console = JupyterConsoleWidget(window)
+    QVBoxLayout(window).addWidget(console)
+    window.show()
+    try:
+        assert console._applied_scheme == "lightbg"
+        QApplication.setPalette(_dark_palette())
+        QApplication.processEvents()
+        assert console._applied_scheme == "linux"
+    finally:
+        console.shutdown_kernel()

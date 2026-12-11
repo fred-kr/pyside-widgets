@@ -1,7 +1,9 @@
 """
-Single-page demo of every widget in the package. Run with ``uv run pw-demo``.
+Tabbed demo of every widget in the package. Run with ``uv run pw-demo``.
 
-The toolbar switches the application style and the color scheme at runtime, to check that every widget follows.
+Each tab fits the default window size without scrolling; a tab scrolls only in a window smaller than it. A row of
+native widgets above the tabs stays visible on every tab, to compare the custom widgets with. The toolbar switches the
+application style and the color scheme at runtime, to check that every widget follows, the Jupyter console included.
 Start with another style through Qt's own option: ``pw-demo -style windowsvista``.
 """
 
@@ -29,6 +31,7 @@ from PySide6.QtWidgets import (
     QSlider,
     QSpinBox,
     QStyleFactory,
+    QTabWidget,
     QTextEdit,
     QToolBar,
     QVBoxLayout,
@@ -114,30 +117,36 @@ def _section(title: str, *widgets: QWidget, stretch_last: bool = False) -> QGrou
 
 class _SectionGrid:
     """
-    Places sections left to right on a grid of `COLUMNS` columns and wraps to a new row when a section does not fit.
+    One tab page. Places sections left to right on a grid of `COLUMNS` columns and wraps to a new row when a section
+    does not fit.
 
-    Six columns let a row hold three compact sections (span 2), two wide ones (span 3), or one full-width one (span 6).
+    Twelve columns let a row hold four compact sections (span 3), three (span 4), two (span 6) or one (span 12).
     """
 
-    COLUMNS = 6
+    COLUMNS = 12
 
-    def __init__(self, container: QWidget) -> None:
-        self._layout = QGridLayout(container)
+    def __init__(self) -> None:
+        self.page = QWidget()
+        self._layout = QGridLayout(self.page)
         for column in range(self.COLUMNS):
             self._layout.setColumnStretch(column, 1)
         self._row = 0
         self._column = 0
 
-    def add(self, section: QWidget, span: int = 2) -> None:
+    def add(self, section: QWidget, span: int) -> None:
         if self._column + span > self.COLUMNS:
             self._row += 1
             self._column = 0
         self._layout.addWidget(section, self._row, self._column, 1, span)
         self._column += span
 
-    def finish(self) -> None:
-        """Give spare height to an empty last row, so the sections keep their natural height."""
-        self._layout.setRowStretch(self._row + 1, 1)
+    def finish(self, *, fill_height: bool = False) -> QWidget:
+        """
+        Return the page. Spare height goes to the last row with `fill_height`, otherwise to an empty row below it, so
+        the sections keep their natural height.
+        """
+        self._layout.setRowStretch(self._row if fill_height else self._row + 1, 1)
+        return self.page
 
 
 def _native_reference() -> QGroupBox:
@@ -182,15 +191,9 @@ def _style_toolbar(app: QApplication) -> QToolBar:
     return toolbar
 
 
-def build_gallery(app: QApplication) -> QMainWindow:
-    """Build the gallery window without showing it."""
-    window = QMainWindow()
-    window.setWindowTitle("Widget Gallery")
-    window.addToolBar(_style_toolbar(app))
-    content = QWidget()
-    grid = _SectionGrid(content)
-
-    grid.add(_native_reference(), span=6)
+def _inputs_page() -> QWidget:
+    """Value and selection widgets: combo boxes, buttons, switches, sliders, spin box and command bar."""
+    grid = _SectionGrid()
 
     # GroupedComboBox
     grouped_combo_box = GroupedComboBox()
@@ -206,7 +209,7 @@ def build_gallery(app: QApplication) -> QMainWindow:
     grouped_combo_box.currentIndexChanged.connect(
         lambda: print(f"Selected item: {grouped_combo_box.currentText()}, item data: {grouped_combo_box.currentData()}")
     )
-    grid.add(_section("GroupedComboBox", grouped_combo_box))
+    grid.add(_section("GroupedComboBox", grouped_combo_box), span=3)
 
     # EnumComboBox
     enum_combo_box = EnumComboBox(enum_class=EnumA)
@@ -214,7 +217,7 @@ def build_gallery(app: QApplication) -> QMainWindow:
     enum_combo_box_2.sig_current_enum_changed.connect(lambda value: print(f"Selected enum: {value}"))
     btn_toggle_none = QPushButton("Toggle allowNone on second combo box")
     btn_toggle_none.clicked.connect(lambda: enum_combo_box_2.set_allow_none(not enum_combo_box_2.get_allow_none()))
-    grid.add(_section("EnumComboBox", btn_toggle_none, enum_combo_box, enum_combo_box_2))
+    grid.add(_section("EnumComboBox", btn_toggle_none, enum_combo_box, enum_combo_box_2), span=3)
 
     # ColorPickerButton
     color_picker = ColorPickerButton()
@@ -226,7 +229,7 @@ def build_gallery(app: QApplication) -> QMainWindow:
 
     btn_set_invalid_color = QPushButton("Set Invalid Color (ignored)")
     btn_set_invalid_color.clicked.connect(lambda: color_picker.set_color(QColor("invalid_color")))
-    grid.add(_section("ColorPickerButton", color_picker, color_picker2, btn_set_invalid_color))
+    grid.add(_section("ColorPickerButton", color_picker, color_picker2, btn_set_invalid_color), span=3)
 
     # ToggleSwitch / AnimatedToggleSwitch. Without color arguments the switches take their colors from the palette.
     toggle = ToggleSwitch()
@@ -242,7 +245,7 @@ def build_gallery(app: QApplication) -> QMainWindow:
     toggle_layout.addRow("AnimatedToggleSwitch", animated_toggle)
     toggle_layout.addRow('checked_color="#1abc9c"', custom_toggle)
     toggle_layout.addRow("Disabled", disabled_toggle)
-    grid.add(_section("ToggleSwitch / AnimatedToggleSwitch", toggle_form))
+    grid.add(_section("ToggleSwitch / AnimatedToggleSwitch", toggle_form), span=3)
 
     # LabeledSlider
     labeled_slider_1 = LabeledSlider(title="Slider 1", title_pos=LabeledSlider.TitleLabelPosition.TOP_LEFT)
@@ -252,38 +255,7 @@ def build_gallery(app: QApplication) -> QMainWindow:
     labeled_slider_3.setRange(0, 1000)
     labeled_slider_3.slider.setSingleStep(100)
     labeled_slider_3.slider.setTickPosition(QSlider.TickPosition.TicksBelow)
-    grid.add(_section("LabeledSlider", labeled_slider_1, labeled_slider_2, labeled_slider_3))
-
-    # ResizableMessageBox
-    btn_info = QPushButton("Information")
-    btn_info.clicked.connect(lambda: ResizableMessageBox.information(window, "Information", "Everything is fine."))
-    btn_question = QPushButton("Question")
-    btn_question.clicked.connect(
-        lambda: print("Answer:", ResizableMessageBox.question(window, "Question", "Continue?").name)
-    )
-    btn_exception = QPushButton("Exception with traceback")
-    btn_exception.clicked.connect(
-        lambda: ResizableMessageBox.from_exception(
-            window, "Unhandled Exception", "An unexpected error occurred.", _make_exception()
-        )
-    )
-    grid.add(_section("ResizableMessageBox", btn_info, btn_question, btn_exception))
-
-    # SettingCard
-    setting_widget = EnumComboBox(enum_class=SettingEnum)
-    setting_widget.set_current_enum(SettingEnum.SETTING_B)
-    setting_card = SettingCard(
-        title="Example Setting",
-        editor_widget=setting_widget,
-        description="This is a setting card with EnumComboBox as the editor widget",
-        icon=get_icon("Settings"),
-    )
-    setting_card.sig_reset_clicked.connect(lambda: setting_widget.set_current_enum(SettingEnum.DEFAULT))
-    plain_card = SettingCard(title="Card without description or icon", editor_widget=ToggleSwitch())
-    disabled_card = SettingCard(title="Disabled card", description="Follows the palette's disabled colors")
-    disabled_card.set_editor_widget(DecimalSpinBox())
-    disabled_card.setEnabled(False)
-    grid.add(_section("SettingCard", setting_card, plain_card, disabled_card), span=4)
+    grid.add(_section("LabeledSlider", labeled_slider_1, labeled_slider_2, labeled_slider_3), span=3)
 
     # CommandBar
     command_bar = CommandBar()
@@ -307,33 +279,7 @@ def build_gallery(app: QApplication) -> QMainWindow:
     )
     btn_rename = QPushButton("Rename Action 1 (forces a layout pass)")
     btn_rename.clicked.connect(lambda: action1.setText(action1.text() + "!"))
-    grid.add(_section("CommandBar", command_bar, fill_toggle, align_right, btn_rename))
-
-    # CollapsibleWidget
-    acquisition_form = QWidget()
-    acquisition_layout = QFormLayout(acquisition_form)
-    acquisition_layout.addRow("Sampling rate", QSpinBox())
-    acquisition_layout.addRow("Channels", QSpinBox())
-    acquisition_layout.addRow("Trigger", QCheckBox("Start on rising edge"))
-    animated_section = CollapsibleWidget(title="Acquisition (animated)", content_widget=acquisition_form)
-    animated_section.sig_expanded_changed.connect(lambda expanded: print(f"Acquisition expanded: {expanded}"))
-
-    notes = QLabel("The content keeps its height while it slides open. " * 6)
-    notes.setWordWrap(True)
-    instant_section = CollapsibleWidget(title="Notes (animated=False)", content_widget=notes, animated=False)
-
-    log_edit = QTextEdit("An expanding content widget makes the expanded section expanding as well.")
-    log_edit.setMinimumHeight(100)
-    log_section = CollapsibleWidget(
-        title="Log (expanded, content takes the spare height)", content_widget=log_edit, expanded=True
-    )
-    disabled_section = CollapsibleWidget(title="Disabled section", content_widget=QLabel("Not reachable"))
-    disabled_section.setEnabled(False)
-    grid.add(
-        _section(
-            "CollapsibleWidget", animated_section, instant_section, disabled_section, log_section, stretch_last=True
-        )
-    )
+    grid.add(_section("CommandBar", command_bar, fill_toggle, align_right, btn_rename), span=3)
 
     # DecimalSpinBox
     decimal_spin_box = DecimalSpinBox()
@@ -375,20 +321,85 @@ def build_gallery(app: QApplication) -> QMainWindow:
     correction_method_input = EnumComboBox(enum_class=QAbstractSpinBox.CorrectionMode)
     correction_method_input.sig_current_enum_changed.connect(decimal_spin_box.setCorrectionMode)
 
+    # The spin box and its output on the left, the controls on the right: one column would set the page height.
+    controls = QWidget()
+    controls_layout = QVBoxLayout(controls)
+    controls_layout.setContentsMargins(0, 0, 0, 0)
+    for widget in (min_input, max_input, step_input, decimals_input, kbdtracking_input, correction_method_input):
+        controls_layout.addWidget(widget)
+    controls_layout.addStretch()
+    playground = QWidget()
+    playground_layout = QGridLayout(playground)
+    playground_layout.setContentsMargins(0, 0, 0, 0)
+    playground_layout.addWidget(decimal_spin_box, 0, 0)
+    playground_layout.addWidget(output, 1, 0)
+    playground_layout.addWidget(controls, 0, 1, 2, 1)
+    playground_layout.setRowStretch(1, 1)
+    grid.add(_section("DecimalSpinBox", playground, stretch_last=True), span=6)
+    return grid.finish(fill_height=True)
+
+
+def _containers_page(window: QMainWindow) -> QWidget:
+    """Widgets that hold other widgets or cover them: setting cards, collapsible sections, message box, overlay."""
+    grid = _SectionGrid()
+
+    # SettingCard
+    setting_widget = EnumComboBox(enum_class=SettingEnum)
+    setting_widget.set_current_enum(SettingEnum.SETTING_B)
+    setting_card = SettingCard(
+        title="Example Setting",
+        editor_widget=setting_widget,
+        description="This is a setting card with EnumComboBox as the editor widget",
+        icon=get_icon("Settings"),
+    )
+    setting_card.sig_reset_clicked.connect(lambda: setting_widget.set_current_enum(SettingEnum.DEFAULT))
+    plain_card = SettingCard(title="Card without description or icon", editor_widget=ToggleSwitch())
+    disabled_card = SettingCard(title="Disabled card", description="Follows the palette's disabled colors")
+    disabled_card.set_editor_widget(DecimalSpinBox())
+    disabled_card.setEnabled(False)
+    grid.add(_section("SettingCard", setting_card, plain_card, disabled_card), span=6)
+
+    # CollapsibleWidget
+    acquisition_form = QWidget()
+    acquisition_layout = QFormLayout(acquisition_form)
+    acquisition_layout.addRow("Sampling rate", QSpinBox())
+    acquisition_layout.addRow("Channels", QSpinBox())
+    acquisition_layout.addRow("Trigger", QCheckBox("Start on rising edge"))
+    animated_section = CollapsibleWidget(title="Acquisition (animated)", content_widget=acquisition_form)
+    animated_section.sig_expanded_changed.connect(lambda expanded: print(f"Acquisition expanded: {expanded}"))
+
+    notes = QLabel("The content keeps its height while it slides open. " * 6)
+    notes.setWordWrap(True)
+    instant_section = CollapsibleWidget(title="Notes (animated=False)", content_widget=notes, animated=False)
+
+    log_edit = QTextEdit("An expanding content widget makes the expanded section expanding as well.")
+    log_edit.setMinimumHeight(100)
+    log_section = CollapsibleWidget(
+        title="Log (expanded, content takes the spare height)", content_widget=log_edit, expanded=True
+    )
+    disabled_section = CollapsibleWidget(title="Disabled section", content_widget=QLabel("Not reachable"))
+    disabled_section.setEnabled(False)
     grid.add(
         _section(
-            "DecimalSpinBox",
-            decimal_spin_box,
-            min_input,
-            max_input,
-            step_input,
-            decimals_input,
-            kbdtracking_input,
-            correction_method_input,
-            output,
-            stretch_last=True,
+            "CollapsibleWidget", animated_section, instant_section, disabled_section, log_section, stretch_last=True
+        ),
+        span=6,
+    )
+
+    # ResizableMessageBox
+    btn_info = QPushButton("Information")
+    btn_info.clicked.connect(lambda: ResizableMessageBox.information(window, "Information", "Everything is fine."))
+    btn_question = QPushButton("Question")
+    btn_question.clicked.connect(
+        lambda: print("Answer:", ResizableMessageBox.question(window, "Question", "Continue?").name)
+    )
+    btn_exception = QPushButton("Exception with traceback")
+    btn_exception.clicked.connect(
+        lambda: ResizableMessageBox.from_exception(
+            window, "Unhandled Exception", "An unexpected error occurred.", _make_exception()
         )
     )
+    grid.add(_section("ResizableMessageBox", btn_info, btn_question, btn_exception), span=4)
 
     # OverlayWidget
     base_widget = QTextEdit("This is the base widget")
@@ -397,33 +408,67 @@ def build_gallery(app: QApplication) -> QMainWindow:
     overlay_widget.set_text("Running...")
     overlay_button = QPushButton("Toggle Overlay")
     overlay_button.clicked.connect(lambda: overlay_widget.setVisible(overlay_widget.isHidden()))
-    grid.add(_section("OverlayWidget", overlay_button, base_widget, stretch_last=True))
+    grid.add(_section("OverlayWidget", overlay_button, base_widget, stretch_last=True), span=8)
 
-    # DataTreeWidget / SearchableDataTreeWidget
-    data_tree = DataTreeWidget(data=_example_data())
-    data_tree.setMinimumHeight(350)
-    grid.add(_section("DataTreeWidget", data_tree, stretch_last=True), span=3)
+    # The last row gives up height when a collapsible section opens, so the page keeps fitting the window.
+    return grid.finish(fill_height=True)
+
+
+def _data_trees_page() -> QWidget:
+    grid = _SectionGrid()
+    grid.add(_section("DataTreeWidget", DataTreeWidget(data=_example_data()), stretch_last=True), span=6)
     searchable_data_tree = SearchableDataTreeWidget(allow_edit=True)
     searchable_data_tree.set_data(_example_data())
-    searchable_data_tree.setMinimumHeight(350)
-    grid.add(_section("SearchableDataTreeWidget", searchable_data_tree, stretch_last=True), span=3)
+    grid.add(_section("SearchableDataTreeWidget", searchable_data_tree, stretch_last=True), span=6)
+    return grid.finish(fill_height=True)
 
-    # JupyterConsoleWindow (optional dependency)
+
+def _jupyter_page(app: QApplication, window: QMainWindow) -> QWidget:
+    """The console of the optional ``jupyter`` extra, or a hint how to install it."""
+    grid = _SectionGrid()
     try:
         from pyside_widgets import JupyterConsoleWindow
     except ImportError:
-        grid.add(_section("JupyterConsoleWindow", QLabel("Install the 'jupyter' extra to see the console.")), span=6)
-    else:
-        jupyter_console = JupyterConsoleWindow(style="lightbg", namespace={"app": app, "window": window})
-        jupyter_console.console.execute("print('Hello from Jupyter Console!')", True)
-        jupyter_console.setMinimumHeight(300)
-        grid.add(_section("JupyterConsoleWindow", jupyter_console, stretch_last=True), span=6)
+        grid.add(_section("JupyterConsoleWindow", QLabel("Install the 'jupyter' extra to see the console.")), span=12)
+        return grid.finish()
+    jupyter_console = JupyterConsoleWindow(namespace={"app": app, "window": window})
+    jupyter_console.console.execute("print('Hello from Jupyter Console!')", True)
+    grid.add(_section("JupyterConsoleWindow", jupyter_console, stretch_last=True), span=12)
+    return grid.finish(fill_height=True)
 
-    grid.finish()
+
+def _scrollable(page: QWidget) -> QScrollArea:
+    """
+    Frameless scroll area around a tab page. It shows scroll bars only when the window is smaller than the page, for
+    example on a screen lower than the page's minimum height. Without it the controls at the bottom would be out of
+    reach there.
+    """
     scroll_area = QScrollArea()
+    scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
     scroll_area.setWidgetResizable(True)
-    scroll_area.setWidget(content)
-    window.setCentralWidget(scroll_area)
+    # Let the tab pane of the style show through, as it does behind a page added without a scroll area.
+    scroll_area.viewport().setAutoFillBackground(False)
+    scroll_area.setWidget(page)
+    return scroll_area
+
+
+def build_gallery(app: QApplication) -> QMainWindow:
+    """Build the gallery window without showing it."""
+    window = QMainWindow()
+    window.setWindowTitle("Widget Gallery")
+    window.addToolBar(_style_toolbar(app))
+
+    tabs = QTabWidget()
+    tabs.addTab(_scrollable(_inputs_page()), "Inputs")
+    tabs.addTab(_scrollable(_containers_page(window)), "Containers and dialogs")
+    tabs.addTab(_scrollable(_data_trees_page()), "Data trees")
+    tabs.addTab(_scrollable(_jupyter_page(app, window)), "Jupyter console")
+
+    central = QWidget()
+    layout = QVBoxLayout(central)
+    layout.addWidget(_native_reference())
+    layout.addWidget(tabs, 1)
+    window.setCentralWidget(central)
     window.resize(1400, 900)
     return window
 
