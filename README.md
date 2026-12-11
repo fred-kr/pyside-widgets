@@ -179,8 +179,8 @@ A color or size that you set yourself wins and no longer follows the application
 `style="auto"` (the default) the console uses the dark scheme on a dark palette and the light scheme on a light one.
 
 To check a style, start the gallery with `uv run pw-demo` and switch style and color scheme in its
-toolbar. `uv run pw-demo -style windowsvista` starts in a given style. The `SettingCard`, `CollapsibleWidget`,
-`ColorPickerButton` and toggle tabs show native widgets below the custom ones for comparison.
+toolbar. `uv run pw-demo -style windowsvista` starts in a given style. A row of native widgets above the tabs stays
+visible on every tab, for comparison with the custom ones.
 
 ## Qt Designer
 
