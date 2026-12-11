@@ -272,11 +272,42 @@ widget box only lacks the custom widgets. Put such code in a module and import i
 uv sync --group dev --extra jupyter
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
-uv run pyright
+uv run ty check
 uv run pw-demo        # widget gallery with a style and color scheme switcher
+git config core.hooksPath .githooks   # once per clone, see below
 ```
 
 Tests use `pytest-qt` and run offscreen (`QT_QPA_PLATFORM=offscreen` is set in `tests/conftest.py`).
 `tests/test_style_switching.py` switches the application style and palette under every widget. The `windowsvista` and
 `windows11` styles exist on Windows only, so those cases are skipped on other platforms: run the tests on Windows
 after a change to a widget that paints itself. Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).
+
+### Name commits after Conventional Commits and branches after Conventional Branch
+
+Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org): `<type>(<optional scope>):
+<description>`. The scope names the widget or area the change touches.
+
+```text
+feat(collapsible-widget): add an indent property
+fix(toggle-switch): draw the focus frame in the windows11 style
+docs(readme): document the gallery tabs
+chore(release): 0.8.0
+```
+
+The types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` and `revert`. Mark
+a breaking change with `!` before the colon, as in `feat(toggle-switch)!: remove the color arguments`, or with a
+`BREAKING CHANGE:` footer.
+
+Branch names follow [Conventional Branch](https://conventional-branch.github.io): `<type>/<description>`, lowercase,
+words separated by hyphens. The types are `feature/`, `bugfix/`, `hotfix/`, `release/` and `chore/`, for example
+`feature/tabbed-gallery` or `release/v0.8.0`.
+
+Two hooks in [.githooks](.githooks) check both rules once you run `git config core.hooksPath .githooks`:
+
+- `commit-msg` rejects a commit whose first line does not match and prints the expected form. The rejected message
+  stays in `.git/COMMIT_EDITMSG`. Messages that git writes itself (`Merge ...`, `Revert "..."`, `fixup! ...`,
+  `squash! ...`) pass.
+- `pre-push` rejects pushing a branch with a non-conforming name. `main`, tags and deleting a remote branch are not
+  checked. Rename a local branch with `git branch -m feature/new-name`.
+
+Commits up to `05d9c63` and the branches created before it predate these rules.
