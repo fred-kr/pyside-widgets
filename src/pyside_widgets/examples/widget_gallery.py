@@ -1,10 +1,10 @@
 """
 Tabbed demo of every widget in the package. Run with ``uv run pw-demo``.
 
-Each tab fits the default window size without scrolling. A row of native widgets above the tabs stays visible on
-every tab, to compare the custom widgets with. The toolbar switches the application style and the color scheme at
-runtime, to check that every widget follows. Start with another style through Qt's own option:
-``pw-demo -style windowsvista``.
+Each tab fits the default window size without scrolling; a tab scrolls only in a window smaller than it. A row of
+native widgets above the tabs stays visible on every tab, to compare the custom widgets with. The toolbar switches the
+application style and the color scheme at runtime, to check that every widget follows, the Jupyter console included.
+Start with another style through Qt's own option: ``pw-demo -style windowsvista``.
 """
 
 import enum
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSlider,
     QSpinBox,
     QStyleFactory,
@@ -430,10 +431,25 @@ def _jupyter_page(app: QApplication, window: QMainWindow) -> QWidget:
     except ImportError:
         grid.add(_section("JupyterConsoleWindow", QLabel("Install the 'jupyter' extra to see the console.")), span=12)
         return grid.finish()
-    jupyter_console = JupyterConsoleWindow(style="lightbg", namespace={"app": app, "window": window})
+    jupyter_console = JupyterConsoleWindow(namespace={"app": app, "window": window})
     jupyter_console.console.execute("print('Hello from Jupyter Console!')", True)
     grid.add(_section("JupyterConsoleWindow", jupyter_console, stretch_last=True), span=12)
     return grid.finish(fill_height=True)
+
+
+def _scrollable(page: QWidget) -> QScrollArea:
+    """
+    Frameless scroll area around a tab page. It shows scroll bars only when the window is smaller than the page, for
+    example on a screen lower than the page's minimum height. Without it the controls at the bottom would be out of
+    reach there.
+    """
+    scroll_area = QScrollArea()
+    scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
+    scroll_area.setWidgetResizable(True)
+    # Let the tab pane of the style show through, as it does behind a page added without a scroll area.
+    scroll_area.viewport().setAutoFillBackground(False)
+    scroll_area.setWidget(page)
+    return scroll_area
 
 
 def build_gallery(app: QApplication) -> QMainWindow:
@@ -443,10 +459,10 @@ def build_gallery(app: QApplication) -> QMainWindow:
     window.addToolBar(_style_toolbar(app))
 
     tabs = QTabWidget()
-    tabs.addTab(_inputs_page(), "Inputs")
-    tabs.addTab(_containers_page(window), "Containers and dialogs")
-    tabs.addTab(_data_trees_page(), "Data trees")
-    tabs.addTab(_jupyter_page(app, window), "Jupyter console")
+    tabs.addTab(_scrollable(_inputs_page()), "Inputs")
+    tabs.addTab(_scrollable(_containers_page(window)), "Containers and dialogs")
+    tabs.addTab(_scrollable(_data_trees_page()), "Data trees")
+    tabs.addTab(_scrollable(_jupyter_page(app, window)), "Jupyter console")
 
     central = QWidget()
     layout = QVBoxLayout(central)
