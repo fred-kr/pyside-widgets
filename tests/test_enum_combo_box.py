@@ -89,7 +89,7 @@ def test_toggling_allow_none_emits_only_real_changes(combo: EnumComboBox[Color])
 
 def test_changing_the_enum_class_emits_once(combo: EnumComboBox[Color]):
     emitted = _record(combo)
-    combo.set_enum_class(Shape)  # pyright: ignore[reportArgumentType]
+    combo.set_enum_class(Shape)  # ty: ignore[invalid-argument-type]
     assert emitted == [Shape.CIRCLE]
     combo.set_enum_class(None)
     assert emitted == [Shape.CIRCLE, None]
@@ -110,7 +110,7 @@ def test_set_none_without_allow_none_raises(combo: EnumComboBox[Color]):
 
 def test_set_member_of_another_enum_raises(combo: EnumComboBox[Color]):
     with pytest.raises(ValueError, match="is not a member of Color"):
-        combo.set_current_enum(Shape.CIRCLE)  # pyright: ignore[reportArgumentType]
+        combo.set_current_enum(Shape.CIRCLE)  # ty: ignore[invalid-argument-type]
     assert combo.get_current_enum() is Color.RED
 
 
@@ -163,7 +163,7 @@ def test_members_stay_available_as_item_data(combo: EnumComboBox[Color]):
 
 def test_deprecated_getter_still_works_and_warns(combo: EnumComboBox[Color]):
     with pytest.warns(DeprecationWarning, match="get_current_enum"):
-        assert combo.current_enum() is Color.RED
+        assert combo.current_enum() is Color.RED  # ty: ignore[deprecated]
 
 
 def test_uic_setter_spelling(combo: EnumComboBox[Color]):

@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, Any, Literal
 
-from PySide6.QtCore import QEvent, QSignalBlocker, Slot
-from PySide6.QtGui import QAction, QCloseEvent, QIcon
+from PySide6.QtCore import QSignalBlocker, Slot
+from PySide6.QtGui import QAction, QCloseEvent, QGuiApplication, QIcon, QPalette
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
 from pyside_widgets._icons import is_dark_palette
@@ -48,6 +48,16 @@ class JupyterConsoleWidget(inprocess.QtInProcessRichJupyterWidget, QWidget):
         app_inst = QApplication.instance()
         if app_inst is not None:
             app_inst.aboutToQuit.connect(self.shutdown_kernel)
+        if isinstance(app_inst, QGuiApplication):
+            # qtconsole's style sheet pins the palette of this widget, so a palette change of a parent widget never
+            # arrives here as a PaletteChange, and Qt sends ApplicationPaletteChange to top-level widgets only. The
+            # application signal covers an embedded console too. It fires after the palette was updated, for
+            # setPalette(), setStyle() and a color scheme change alike; QStyleHints.colorSchemeChanged fires before.
+            app_inst.paletteChanged.connect(self._on_application_palette_changed)
+
+    @Slot(QPalette)
+    def _on_application_palette_changed(self, _palette: QPalette) -> None:
+        self._apply_console_style()
 
     def _apply_console_style(self) -> None:
         scheme = self._console_style
@@ -57,13 +67,6 @@ class JupyterConsoleWidget(inprocess.QtInProcessRichJupyterWidget, QWidget):
         if scheme != self._applied_scheme:
             self._applied_scheme = scheme
             self.set_default_style(scheme)
-
-    def changeEvent(self, event: QEvent) -> None:
-        super().changeEvent(event)
-        palette_changed = event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange)
-        # changeEvent also runs while the base classes are being constructed.
-        if palette_changed and hasattr(self, "_applied_scheme"):
-            self._apply_console_style()
 
     @Slot()
     def shutdown_kernel(self) -> None:
