@@ -1,9 +1,11 @@
 #!/bin/sh
 # Rejects pushing a branch whose name does not follow Conventional Branch: <type>/<description>, lowercase, words
-# separated by hyphens. main is exempt. Deleting a remote branch and pushing tags are not checked.
+# separated by hyphens. Only release/ names may contain dots, for the version. main is exempt. Deleting a remote
+# branch and pushing tags are not checked.
+# The name checked is the one on the remote (remote_ref), because that is the name that gets published:
+# "git push origin wip:feature/x" passes, "git push origin feature/x:wip" is rejected.
 # Enable once per clone: git config core.hooksPath .githooks
 
-zero=0000000000000000000000000000000000000000
 status=0
 
 while read -r local_ref local_sha remote_ref remote_sha; do
@@ -11,9 +13,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         refs/heads/*) branch=${remote_ref#refs/heads/} ;;
         *) continue ;;
     esac
-    [ "$local_sha" = "$zero" ] && continue
+    # A deletion has an all-zero object ID: 40 digits with SHA-1, 64 with SHA-256.
+    case "$local_sha" in *[!0]*) ;; *) continue ;; esac
     [ "$branch" = main ] && continue
-    if ! printf '%s\n' "$branch" | grep -Eq '^(feature|bugfix|hotfix|release|chore)/[a-z0-9]+([.-][a-z0-9]+)*$'; then
+    if ! printf '%s\n' "$branch" | grep -Eq '^((feature|bugfix|hotfix|chore)/[a-z0-9]+(-[a-z0-9]+)*|release/[a-z0-9]+([.-][a-z0-9]+)*)$'; then
         echo "pre-push: branch name '$branch' does not follow Conventional Branch." >&2
         status=1
     fi
@@ -23,7 +26,7 @@ if [ "$status" -ne 0 ]; then
     cat >&2 <<EOF
 
 Name branches <type>/<description>, for example feature/tabbed-gallery or bugfix/toggle-switch-focus-frame.
-Types: feature, bugfix, hotfix, release, chore. release/ may contain dots: release/v0.8.0.
+Types: feature, bugfix, hotfix, release, chore. Only release/ may contain dots: release/v0.8.0.
 Rename the local branch with: git branch -m <new-name>
 EOF
 fi

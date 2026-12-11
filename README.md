@@ -300,14 +300,15 @@ a breaking change with `!` before the colon, as in `feat(toggle-switch)!: remove
 
 Branch names follow [Conventional Branch](https://conventional-branch.github.io): `<type>/<description>`, lowercase,
 words separated by hyphens. The types are `feature/`, `bugfix/`, `hotfix/`, `release/` and `chore/`, for example
-`feature/tabbed-gallery` or `release/v0.8.0`.
+`feature/tabbed-gallery`. Only a `release/` name may contain dots, for the version: `release/v0.8.0`.
 
 Two hooks in [.githooks](.githooks) check both rules once you run `git config core.hooksPath .githooks`:
 
 - `commit-msg` rejects a commit whose first line does not match and prints the expected form. The rejected message
   stays in `.git/COMMIT_EDITMSG`. Messages that git writes itself (`Merge ...`, `Revert "..."`, `fixup! ...`,
   `squash! ...`) pass.
-- `pre-push` rejects pushing a branch with a non-conforming name. `main`, tags and deleting a remote branch are not
-  checked. Rename a local branch with `git branch -m feature/new-name`.
+- `pre-push` rejects pushing a branch with a non-conforming name. It checks the name on the remote, because that
+  is the name others see: `git push origin wip:feature/new-name` passes. `main`, tags and deleting a remote branch
+  are not checked. Rename a local branch with `git branch -m feature/new-name`.
 
 Commits up to `05d9c63` and the branches created before it predate these rules.
