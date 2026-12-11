@@ -30,8 +30,8 @@ dev = [
     "pytest>=9.2.0",
     "pytest-qt>=4.5.0",
     "qtconsole>=5.7.2",
-    "ruff>=0.17.6",
-    "ty>=1.1.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
 ]
 
 [build-system]
@@ -44,7 +44,7 @@ qt_api = "pyside6"
 
 [tool.ruff]
 line-length = 120
-target-version = "py314"
+target-version = "py315"
 extend-exclude = ["src/pyside_widgets/__pyinstaller/hook-*.py"]
 
 [tool.ruff.lint]
