@@ -23,7 +23,7 @@ def test_parent_is_the_only_positional_argument(qtbot):
     assert card.get_title() == ""
     assert card.editor_widget is None
     with pytest.raises(TypeError):
-        SettingCard(host, "Title")  # pyright: ignore[reportCallIssue]
+        SettingCard(host, "Title")  # ty: ignore[too-many-positional-arguments]
 
 
 def test_text_properties(card: SettingCard):
